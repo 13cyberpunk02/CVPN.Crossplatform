@@ -24,8 +24,8 @@ public sealed class ByeDpiViewModel : PageViewModel
     {
         _state = Loc.T("ByeDpi_Stopped");
 
-        Browse = new RelayCommand(async () => await PickExeAsync(), () => Shell.Platform.CanPickBinaries);
-        ToggleRun = new RelayCommand(async () => await ToggleAsync(), () => !_busy);
+        Browse = new AsyncRelayCommand(() => PickExeAsync(), () => Shell.Platform.CanPickBinaries);
+        ToggleRun = new AsyncRelayCommand(() => ToggleAsync(), () => !_busy);
         AddYoutubeRule = new RelayCommand(AddYoutube);
 
         _service.LineReceived += line => Shell.Dispatch(() => Shell.Append(line));

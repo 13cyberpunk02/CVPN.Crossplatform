@@ -19,9 +19,9 @@ public sealed class ProfilesViewModel : PageViewModel
     public ProfilesViewModel(MainViewModel shell) : base(shell)
     {
         ImportLink = new RelayCommand(Import);
-        PasteLink = new RelayCommand(async () => await PasteAsync(), () => !IsBusy);
-        ImportFile = new RelayCommand(async () => await ImportFromFileAsync());
-        Create = new RelayCommand(async () => await EditAsync(null));
+        PasteLink = new AsyncRelayCommand(() => PasteAsync(), () => !IsBusy);
+        ImportFile = new AsyncRelayCommand(() => ImportFromFileAsync());
+        Create = new AsyncRelayCommand(() => EditAsync(null));
 
         EditProfileCommand = new RelayCommand(p =>
         {
@@ -40,8 +40,8 @@ public sealed class ProfilesViewModel : PageViewModel
             if (p is ServerProfile sp) _ = ShowExportAsync(sp);
         });
 
-        ExportAll = new RelayCommand(async () => await ShowExportAllAsync(), () => Profiles.Count > 0);
-        PingAll = new RelayCommand(async () => await PingAsync(), () => !IsBusy);
+        ExportAll = new AsyncRelayCommand(() => ShowExportAllAsync(), () => Profiles.Count > 0);
+        PingAll = new AsyncRelayCommand(() => PingAsync(), () => !IsBusy);
         // Параметр - конкретная подписка; без параметра обновляются все
         UpdateSubscription = new RelayCommand(
             async p => await UpdateSubscriptionsAsync(p is Subscription one ? [one] : [.. Subscriptions]),
@@ -50,8 +50,8 @@ public sealed class ProfilesViewModel : PageViewModel
         {
             if (p is Subscription sub) _ = RemoveSubscriptionAsync(sub);
         });
-        AddFromText = new RelayCommand(async () => await AddFromFieldAsync(), () => !IsBusy);
-        ScanQr = new RelayCommand(async () => await ScanQrAsync(), () => !IsBusy && CanScanQr);
+        AddFromText = new AsyncRelayCommand(() => AddFromFieldAsync(), () => !IsBusy);
+        ScanQr = new AsyncRelayCommand(() => ScanQrAsync(), () => !IsBusy && CanScanQr);
         ToggleSort = new RelayCommand(() => SortFastest = !SortFastest);
 
         Profiles.CollectionChanged += (_, _) => Refresh();

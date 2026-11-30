@@ -39,7 +39,7 @@ public sealed class RoutingViewModel : PageViewModel
         RemoveSet = new RelayCommand(RemoveRoutingProfile, () => RoutingProfiles.Count > 1);
 
         AddNewRule = new RelayCommand(AddFromForm);
-        PickSrs = new RelayCommand(async () => await PickSrsAsync());
+        PickSrs = new AsyncRelayCommand(() => PickSrsAsync());
 
         ApplyPreset = new RelayCommand(p =>
         {

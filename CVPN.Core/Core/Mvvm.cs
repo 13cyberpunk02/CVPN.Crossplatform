@@ -67,3 +67,51 @@ public sealed class RelayCommand(Action<object?> execute, Predicate<object?>? ca
         remove => CommandRequery.Suggested -= value;
     }
 }
+
+/// <summary>
+/// Команда для асинхронной работы. В отличие от RelayCommand с async-лямбдой,
+/// не даёт запустить себя второй раз, пока первый запуск не закончился:
+/// кнопка гаснет на время операции, и двойной щелчок не начнёт её дважды.
+/// Исключение не глотается - оно уходит в общий обработчик UI-потока, как и раньше.
+/// </summary>
+public sealed class AsyncRelayCommand(Func<Task> execute, Func<bool>? canExecute = null, bool allowConcurrent = false)
+    : ICommand
+{
+    private int _running;
+
+    /// <summary>Идёт ли сейчас выполнение.</summary>
+    public bool IsRunning => Volatile.Read(ref _running) > 0;
+
+    public bool CanExecute(object? parameter) =>
+        (allowConcurrent || !IsRunning) && (canExecute?.Invoke() ?? true);
+
+    public async void Execute(object? parameter)
+    {
+        if (!CanExecute(parameter)) return;
+
+        await ExecuteAsync();
+    }
+
+    /// <summary>Запуск с ожиданием результата - для кода и тестов.</summary>
+    public async Task ExecuteAsync()
+    {
+        Interlocked.Increment(ref _running);
+        CommandRequery.Suggest();
+
+        try
+        {
+            await execute();
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _running);
+            CommandRequery.Suggest();
+        }
+    }
+
+    public event EventHandler? CanExecuteChanged
+    {
+        add => CommandRequery.Suggested += value;
+        remove => CommandRequery.Suggested -= value;
+    }
+}

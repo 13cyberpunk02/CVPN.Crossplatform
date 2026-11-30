@@ -32,8 +32,8 @@ public sealed class LogsViewModel : PageViewModel
             shell.Log.Clear();
             Pending = 0;
         }, () => shell.Log.Count > 0);
-        Copy = new RelayCommand(async () => await CopyAsync(Visible), () => Visible.Count > 0);
-        OpenFolder = new RelayCommand(async () => await ShowFolderAsync(), () => CanOpenFolder);
+        Copy = new AsyncRelayCommand(() => CopyAsync(Visible), () => Visible.Count > 0);
+        OpenFolder = new AsyncRelayCommand(() => ShowFolderAsync(), () => CanOpenFolder);
         TogglePause = new RelayCommand(() => IsPaused = !IsPaused);
         SetFilter = new RelayCommand(p =>
         {

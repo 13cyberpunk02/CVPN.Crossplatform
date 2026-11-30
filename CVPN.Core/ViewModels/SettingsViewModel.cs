@@ -18,12 +18,12 @@ public sealed class SettingsViewModel : PageViewModel
 {
     public SettingsViewModel(MainViewModel shell) : base(shell)
     {
-        BrowseCore = new RelayCommand(async () => await PickCoreAsync(), () => Platform.CanPickBinaries);
-        RestoreNetwork = new RelayCommand(async () => await RestoreNetworkAsync());
+        BrowseCore = new AsyncRelayCommand(() => PickCoreAsync(), () => Platform.CanPickBinaries);
+        RestoreNetwork = new AsyncRelayCommand(() => RestoreNetworkAsync());
 
-        CheckUpdate = new RelayCommand(async () => await CheckUpdateAsync(manual: true));
-        OpenRelease = new RelayCommand(async () => await OpenReleasePageAsync(), () => Update is not null);
-        InstallUpdate = new RelayCommand(async () => await InstallUpdateAsync(), () => Update is not null && !IsUpdating);
+        CheckUpdate = new AsyncRelayCommand(() => CheckUpdateAsync(manual: true));
+        OpenRelease = new AsyncRelayCommand(() => OpenReleasePageAsync(), () => Update is not null);
+        InstallUpdate = new AsyncRelayCommand(() => InstallUpdateAsync(), () => Update is not null && !IsUpdating);
         CancelUpdate = new RelayCommand(() => _updateCts?.Cancel(), () => IsUpdating);
 
         // Кнопки отражают состояние системы: установить можно только то, чего нет

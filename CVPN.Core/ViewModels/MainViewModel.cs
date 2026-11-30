@@ -67,10 +67,10 @@ public sealed class MainViewModel : ObservableObject
 
         SubscribeRules();
 
-        ToggleConnection = new RelayCommand(async () => await ToggleAsync());
-        OpenConfig = new RelayCommand(async () => await ShowGeneratedConfigAsync(), () => Platform.Launcher.CanOpenFiles);
-        MeasureDelay = new RelayCommand(async () => await MeasureAsync(), () => IsConnected);
-        CheckConfig = new RelayCommand(async () => await CheckAsync());
+        ToggleConnection = new AsyncRelayCommand(ToggleAsync, allowConcurrent: true);
+        OpenConfig = new AsyncRelayCommand(() => ShowGeneratedConfigAsync(), () => Platform.Launcher.CanOpenFiles);
+        MeasureDelay = new AsyncRelayCommand(() => MeasureAsync(), () => IsConnected);
+        CheckConfig = new AsyncRelayCommand(() => CheckAsync());
 
         _uptimeTimer = platform.Ui.CreateTimer(TimeSpan.FromSeconds(1), () =>
         {
