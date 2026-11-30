@@ -123,6 +123,24 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void Opening_settings_does_not_touch_language_or_theme()
+    {
+        // Выпадающие списки, пока собираются, отдавали null: язык становился «системным»
+        // и приложение предлагало перезапуститься при каждом открытии настроек
+        var (_, shell) = Open();
+        var touched = new List<string?>();
+        shell.Settings.PropertyChanged += (_, e) => touched.Add(e.PropertyName);
+
+        shell.SelectedNav = shell.NavItems.Single(n => n.Key == "settings");
+        Settle();
+
+        Assert.DoesNotContain(nameof(shell.Settings.Language), touched);
+        Assert.DoesNotContain(nameof(shell.Settings.Theme), touched);
+        Assert.Equal("en", shell.Settings.Language);
+        Assert.Equal("dark", shell.Settings.Theme);
+    }
+
+    [AvaloniaFact]
     public void Phone_width_swaps_the_sidebar_for_the_bottom_bar()
     {
         var (wide, _) = Open(1000);

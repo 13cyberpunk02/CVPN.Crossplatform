@@ -166,14 +166,23 @@ public sealed class AppSettings : ObservableObject
     public string Theme
     {
         get;
-        set => Set(ref field, value ?? string.Empty);
+        set
+        {
+            // null приходит от выпадающего списка, пока он не нашёл пункт: это не выбор.
+            // «Как в системе» - пустая строка, её выбрать по-прежнему можно
+            if (value is not null) Set(ref field, value);
+        }
     } = string.Empty;
 
     public string Language
     {
         get;
-        // null приходит от выпадающего списка, пока он не нашёл пункт: это не смена языка
-        set => Set(ref field, value ?? string.Empty);
+        set
+        {
+            // То же: раньше null превращался в «» - язык системы, и при каждом открытии
+            // настроек приложение предлагало перезапуститься ради смены языка
+            if (value is not null) Set(ref field, value);
+        }
     } = string.Empty;
 
     /// <summary>Проверять новую версию на GitHub при запуске.</summary>
