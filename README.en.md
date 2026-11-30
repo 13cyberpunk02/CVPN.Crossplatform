@@ -111,9 +111,11 @@ TUN needs administrator rights. Three options:
   Through `pkexec` the service is copied to `/opt/cvpn` and the `cvpn-tunnel.service` unit
   is installed. Your user is added to the `cvpn` group: **access appears after you log out
   and back in**.
-- **No service**: give the rights to the core itself:
-  `sudo setcap cap_net_admin,cap_net_raw,cap_net_bind_service+ep <path to sing-box>`.
-  Keep in mind that this gives network rights to anyone who runs that file.
+- **No service**: the core itself gets network rights. On the first TUN connection the app
+  asks for your password (`pkexec`) and grants them, and again by itself after an update.
+  The manual equivalent: `sudo setcap cap_net_admin,cap_net_raw,cap_net_bind_service+ep <path to sing-box>`.
+  Keep in mind that this gives network rights to anyone who runs that file. On an AppImage
+  or a partition mounted with `nosuid` these rights do not apply - use the service there.
 - **Kill switch** is the nftables table `inet cvpn_killswitch`. To remove it in an emergency:
   `sudo nft delete table inet cvpn_killswitch`. ByeDPI traffic bypasses the tunnel, so with
   the kill switch on, sites routed via ByeDPI will not open.
