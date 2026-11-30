@@ -10,6 +10,17 @@
     <RootNamespace>CVPN.Desktop</RootNamespace>
   </PropertyGroup>
 
+  <!--
+    Портативная сборка, tar.gz, .deb и AppImage несут .NET с собой - лишнее из него
+    и из Avalonia вырезается: 108 МБ -> 50 МБ. Режим partial: обрезаются только
+    библиотеки, помеченные как безопасные для этого; код приложения остаётся целиком.
+    Установщик для Windows ставит общий .NET и не обрезается.
+  -->
+  <PropertyGroup Condition="'$(SelfContained)' == 'true'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />
   </ItemGroup>
