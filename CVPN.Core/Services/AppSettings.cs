@@ -13,6 +13,22 @@ public sealed class AppSettings : ObservableObject
         set => Set(ref field, value);
     } = AppPaths.DefaultCorePath;
 
+    /// <summary>
+    /// Сохранённый путь к ядру мог устареть, а встроенное ядро на месте: AppImage
+    /// монтируется в новый каталог при каждом запуске, распакованный архив переносят,
+    /// Android после переустановки кладёт библиотеки в другую папку. Тогда берём
+    /// встроенное. Возвращает прежний путь, если его пришлось заменить.
+    /// </summary>
+    public string? RepairCorePath()
+    {
+        var bundled = AppPaths.DefaultCorePath;
+        if (File.Exists(CorePath) || CorePath == bundled || !File.Exists(bundled)) return null;
+
+        var previous = CorePath;
+        CorePath = bundled;
+        return previous;
+    }
+
     /// <summary>TUN перехватывает весь системный трафик, но требует прав администратора.</summary>
     public bool TunEnabled
     {

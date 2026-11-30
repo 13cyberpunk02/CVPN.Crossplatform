@@ -79,6 +79,12 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
 
         StampBuild();
 
+        if (Settings.RepairCorePath() is { } lostCore)
+        {
+            Append($"[cvpn] the core is no longer at {lostCore}, using the bundled one: {Settings.CorePath}");
+            Persist();
+        }
+
         if (ProfileStore.LastLoadWarning.Length > 0)
         {
             Status = ProfileStore.LastLoadWarning;
