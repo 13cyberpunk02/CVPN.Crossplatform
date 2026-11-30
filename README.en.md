@@ -36,7 +36,7 @@ version are read as is.
 ## Features
 
 - **Protocols:** VLESS (Reality, WebSocket, XHTTP), AnyTLS, NaiveProxy (not on Android).
-- **Tailscale:** internet through your own exit node and access to your
+- **Tailscale** (Windows and Linux): internet through your own exit node and access to your
   tailnet devices alongside the regular VPN, sign-in with an auth key or a link, your own
   Headscale. See [Tailscale](#tailscale).
 - **Profiles:** `vless://`, `anytls://`, `naive+https://` links, importing a sing-box
@@ -141,8 +141,8 @@ TUN needs administrator rights. Three options:
 - ByeDPI and the core are built in; no paths to set.
 - arm64 only, which covers almost every phone from recent years.
 - NaiveProxy is not available on Android, same as in the official sing-box build.
-- Tailscale works on Android too: the profile is created the same way, and the sign-in button
-  opens the Tailscale page in the phone browser.
+- Tailscale is not available on Android yet: the core runs as a separate process here, and
+  Tailscale reads network details through netlink, which Android closes to apps.
 - On the first in-app update Android asks to let CVPN install apps; the settings open by
   themselves.
 
