@@ -62,7 +62,7 @@ public partial class TitleBar : UserControl
     /// <summary>Явный выбор темы: из «как в системе» кнопка переводит в противоположную текущей.</summary>
     private void OnToggleTheme(object? sender, RoutedEventArgs e)
     {
-        if (App.Shell is { } shell) shell.Settings.Theme = IsDark ? "light" : "dark";
+        if (DataContext is ViewModels.MainViewModel shell) shell.Settings.Theme = IsDark ? "light" : "dark";
     }
 
     private void OnMinimize(object? sender, RoutedEventArgs e)
