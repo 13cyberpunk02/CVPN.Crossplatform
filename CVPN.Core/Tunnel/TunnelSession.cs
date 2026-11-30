@@ -156,6 +156,14 @@ public sealed class TunnelSession : ObservableObject
             return;
         }
 
+        // Выбран профиль, который ядро этого устройства не умеет (Tailscale на Android):
+        // в конфиг он не попадает, и подключаться через него нечем - говорим прямо
+        if (!_host.Profiles.Contains(active))
+        {
+            Fail(Loc.T("Connect_ProtocolUnsupported", active.ProtocolLabel));
+            return;
+        }
+
         if (!File.Exists(Settings.CorePath))
         {
             Fail(Loc.T("Core_FileNotFound", Settings.CorePath));

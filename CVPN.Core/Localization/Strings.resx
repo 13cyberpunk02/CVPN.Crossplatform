@@ -1145,6 +1145,12 @@ Restart CVPN now?</value>
   <data name="Android_TunnelFailed" xml:space="preserve">
     <value>traffic forwarding stopped (code {0})</value>
   </data>
+  <data name="Android_CoreFailed" xml:space="preserve">
+    <value>the core stopped while starting: {0}</value>
+  </data>
+  <data name="Connect_ProtocolUnsupported" xml:space="preserve">
+    <value>The core on this device does not support {0} profiles. Choose another server.</value>
+  </data>
   <data name="Android_CoreNotListening" xml:space="preserve">
     <value>the core did not open port {0}</value>
   </data>

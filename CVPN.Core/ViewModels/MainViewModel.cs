@@ -448,7 +448,7 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
 
         try
         {
-            var path = ConfigBuilder.Write([.. Profiles], Active, ActiveRouting, Settings);
+            var path = ConfigBuilder.Write([.. UsableProfiles], Active, ActiveRouting, Settings);
             var service = new SingBoxService(Settings.CorePath);
             var (ok, message) = await service.CheckConfigAsync(path);
             Status = ok ? Loc.T("Core_ConfigValid") : message;
@@ -493,7 +493,7 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
     }
 
     /// <summary>Версия и возможности ядра: по ним редактор показывает только то, что ядро умеет.</summary>
-    public CoreInfo Core { get; private set; } = CoreInfo.Unknown;
+    public CoreInfo Core { get; internal set; } = CoreInfo.Unknown;
 
     /// <summary>Протоколы, которые можно выбрать в редакторе профиля.</summary>
     public IReadOnlyList<ProtocolKind> AvailableProtocols =>
@@ -504,7 +504,7 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
     {
         try
         {
-            if (Active is not null) ConfigBuilder.Write([.. Profiles], Active, ActiveRouting, Settings);
+            if (Active is not null) ConfigBuilder.Write([.. UsableProfiles], Active, ActiveRouting, Settings);
 
             if (!File.Exists(AppPaths.GeneratedConfig))
             {
@@ -627,7 +627,14 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
 
     // ===================== ITunnelHost =====================
 
-    IReadOnlyList<ServerProfile> ITunnelHost.Profiles => Profiles;
+    IReadOnlyList<ServerProfile> ITunnelHost.Profiles => UsableProfiles;
+
+    /// <summary>
+    /// Профили, которые умеет текущее ядро. Остальные в конфиг не попадают: все
+    /// профили идут в него сразу, и один неподдерживаемый (Tailscale на Android)
+    /// ронял ядро целиком - не работал ни один сервер.
+    /// </summary>
+    public IReadOnlyList<ServerProfile> UsableProfiles => [.. Profiles.Where(p => Core.Supports(p.Protocol))];
 
     void ITunnelHost.Log(string line) => Append(line);
 

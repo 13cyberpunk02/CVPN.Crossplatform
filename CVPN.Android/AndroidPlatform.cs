@@ -87,17 +87,41 @@ internal static class AndroidPlatform
 
         public event Action<CoreExit>? Exited;
 
+        // Ядро завершилось. Пока идёт запуск, об этом сообщает сам StartAsync, а не
+        // событие Exited: иначе сторож перезапускал бы ядро параллельно с ошибкой запуска
+        private volatile bool _exited;
+        private volatile bool _starting;
+
+        /// <summary>Последняя строка ядра с FATAL или ERROR - настоящая причина, если запуск не удался.</summary>
+        private volatile string _lastError = "";
+
         public async Task<(bool Ok, string Message)> StartAsync(string configPath)
         {
+            _exited = false;
+            _lastError = "";
+            _starting = true;
             _core.Exited += OnCoreExited;
+            _core.LineReceived += RememberError;
 
-            var (ok, message) = await _core.StartAsync(configPath);
-            if (!ok || !vpn) return (ok, message);
-
-            if (!await WaitForPortAsync(mixedPort))
+            try
             {
-                await StopAsync();
-                return (false, Loc.T("Android_CoreNotListening", mixedPort));
+                var (ok, message) = await _core.StartAsync(configPath);
+                if (!ok || !vpn) return (ok, message);
+
+                if (!await WaitForPortAsync(mixedPort, () => _exited))
+                {
+                    await StopAsync();
+
+                    // Ядро упало - показываем его собственную причину (например,
+                    // «netlinkrib: permission denied»), а не «не открыло порт»
+                    return (false, _lastError.Length > 0
+                        ? Loc.T("Android_CoreFailed", _lastError)
+                        : Loc.T("Android_CoreNotListening", mixedPort));
+                }
+            }
+            finally
+            {
+                _starting = false;
             }
 
             CvpnVpnService.Revoked += OnRevoked;
@@ -117,14 +141,38 @@ internal static class AndroidPlatform
             CvpnVpnService.Stop(AppContext);
 
             _core.Exited -= OnCoreExited;
+            _core.LineReceived -= RememberError;
             await _core.StopAsync();
         }
 
         private void OnCoreExited(CoreExit exit)
         {
+            _exited = true;
+
             // Без ядра VPN превращается в чёрную дыру - снимаем его сразу
             if (!exit.Graceful) CvpnVpnService.Stop(AppContext);
+
+            // Упало на старте - причину вернёт StartAsync
+            if (_starting) return;
+
             Exited?.Invoke(exit);
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex Ansi = new(@"\x1b\[[0-9;]*m");
+
+        private void RememberError(string line)
+        {
+            var clean = Ansi.Replace(line, "");
+            var at = clean.IndexOf("FATAL", StringComparison.Ordinal);
+            if (at < 0) at = clean.IndexOf("ERROR", StringComparison.Ordinal);
+            if (at < 0) return;
+
+            // «FATAL[0000] start service: …» - оставляем саму причину
+            var text = clean[at..];
+            var close = text.IndexOf(']');
+            if (close >= 0 && close < 16) text = text[(close + 1)..];
+
+            _lastError = text.Trim();
         }
 
         private void OnRevoked() => Exited?.Invoke(new CoreExit(-1, false, Loc.T("Android_VpnRevoked")));
@@ -132,9 +180,16 @@ internal static class AndroidPlatform
         private void OnTunnelFailed(int code) =>
             Exited?.Invoke(new CoreExit(code, false, Loc.T("Android_TunnelFailed", code)));
 
-        private static async Task<bool> WaitForPortAsync(int port)
+        /// <summary>
+        /// Ждёт mixed-порт ядра. До 30 секунд: при первом запуске ядро качает наборы
+        /// правил через сервер и только потом открывает порты. Ядро завершилось -
+        /// ждать больше нечего.
+        /// </summary>
+        private static async Task<bool> WaitForPortAsync(int port, Func<bool> exited)
         {
-            for (var attempt = 0; attempt < 30; attempt++)
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+
+            while (DateTime.UtcNow < deadline && !exited())
             {
                 try
                 {

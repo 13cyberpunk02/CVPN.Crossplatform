@@ -1145,6 +1145,12 @@
   <data name="Android_TunnelFailed" xml:space="preserve">
     <value>передача трафика в ядро остановилась (код {0})</value>
   </data>
+  <data name="Android_CoreFailed" xml:space="preserve">
+    <value>ядро завершилось при запуске: {0}</value>
+  </data>
+  <data name="Connect_ProtocolUnsupported" xml:space="preserve">
+    <value>Ядро на этом устройстве не поддерживает профили {0}. Выберите другой сервер.</value>
+  </data>
   <data name="Android_CoreNotListening" xml:space="preserve">
     <value>ядро не открыло порт {0}</value>
   </data>

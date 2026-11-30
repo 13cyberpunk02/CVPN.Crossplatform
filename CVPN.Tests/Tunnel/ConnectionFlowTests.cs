@@ -1,3 +1,4 @@
+using CVPN.Models;
 using CVPN.Models.Enums;
 using CVPN.Services;
 
@@ -124,6 +125,48 @@ public class ConnectionFlowTests
         Assert.True(t.Vm.IsConnected);
         Assert.True(t.Vm.ModeActive);
         Assert.Equal("TUN", t.Vm.ModeTitle);
+    });
+
+    // ===================== профиль, которого ядро не умеет =====================
+
+    // Ядро для Android собрано без Tailscale
+    private static readonly CoreInfo PhoneCore =
+        CoreInfo.Parse("sing-box version 1.14.6\nTags: with_utls,with_clash_api,with_quic\n");
+
+    private static ServerProfile TailscaleProfile() =>
+        new() { Name = "Home tailnet", Protocol = ProtocolKind.Tailscale, StateId = "ts" };
+
+    [Fact]
+    public void Unsupported_profile_does_not_break_the_others() => UiThread.Run(async ui =>
+    {
+        // Раньше все профили шли в конфиг, и один Tailscale на Android ронял ядро:
+        // не работал ни один сервер
+        using var t = new TunnelHarness(ui, s => s.Profiles.Add(TailscaleProfile()));
+        t.Vm.Core = PhoneCore;
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Connected, t.Vm.State);
+        var config = File.ReadAllText(t.Backend.ConfigPath!);
+        Assert.DoesNotContain("\"tailscale\"", config);
+        Assert.DoesNotContain("\"endpoints\"", config);
+    });
+
+    [Fact]
+    public void Selecting_an_unsupported_profile_explains_instead_of_starting() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s =>
+        {
+            s.Profiles.Add(TailscaleProfile());
+            s.ActiveProfileName = "Home tailnet";
+        });
+        t.Vm.Core = PhoneCore;
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Failing, t.Vm.State);
+        Assert.Contains("tailscale", t.Vm.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(t.Backends.Created);
     });
 
     // ===================== вход в Tailscale =====================
