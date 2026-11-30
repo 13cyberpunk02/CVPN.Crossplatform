@@ -8,8 +8,9 @@
 #   with_utls       - Reality и отпечатки TLS (uTLS)
 #   with_clash_api  - управление ядром из приложения
 #   with_quic       - DNS по HTTP/3 и QUIC
-# Получается около 42 МБ. NaiveProxy на Android нет и в официальной сборке
-# (ему нужен Cronet через cgo).
+#   with_gvisor     - сетевой стек gVisor: без него Tailscale в sing-box не собирается
+#   with_tailscale  - профили Tailscale (exit node, доступ к tailnet)
+# NaiveProxy на Android нет и в официальной сборке (ему нужен Cronet через cgo).
 #
 # Нужны curl, git, tar. Go скачивается во временный каталог, если его нет.
 # Работает на Linux и в WSL; android/arm64 собирается без cgo и без NDK.
@@ -18,7 +19,7 @@ set -euo pipefail
 
 SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.6}"
 GO_VERSION="${GO_VERSION:-1.26.8}"
-TAGS="with_utls,with_clash_api,with_quic,badlinkname,tfogo_checklinkname0"
+TAGS="with_utls,with_clash_api,with_quic,with_gvisor,with_tailscale,badlinkname,tfogo_checklinkname0"
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 TARGET="$ROOT/CVPN.Android/natives/arm64-v8a/libsingbox.so"

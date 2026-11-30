@@ -129,6 +129,24 @@ public class TailscaleTests
         Assert.DoesNotContain("100.64.0.0/10", config.ToJsonString());
     }
 
+    [Fact]
+    public void Android_adaptation_keeps_Tailscale_working()
+    {
+        // На Android конфиг дополнительно правится: без TUN, без поиска процессов,
+        // свой DNS сети. Эндпоинт и DNS-сервер Tailscale это трогать не должно
+        var vless = TestData.Reality("Amsterdam");
+        var home = Home();
+        var config = Build([vless, home], vless);
+
+        ConfigBuilder.AdaptForAndroid(config, "192.168.1.1");
+
+        var endpoint = Assert.Single(Items(config["endpoints"]));
+        Assert.Equal("tailscale", endpoint["type"]!.GetValue<string>());
+        Assert.Contains(Items(config["dns"]!["servers"]), s => s["type"]!.GetValue<string>() == "tailscale");
+        Assert.Contains(Items(config["route"]!["rules"]),
+            r => r["ip_cidr"]?.AsArray().Any(n => n!.GetValue<string>() == "100.64.0.0/10") == true);
+    }
+
     // ===================== возможности ядра =====================
 
     [Fact]
