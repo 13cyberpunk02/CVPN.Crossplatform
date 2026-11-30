@@ -1034,6 +1034,12 @@
   <data name="Settings_TunIpv6Hint" xml:space="preserve">
     <value>Чтобы при подключении открывались локальные приложения, которые слушают IPv6 (::1), - например, dev-серверы Angular и Vite. Интернет-трафик по-прежнему идёт по IPv4.</value>
   </data>
+  <data name="Linux_TunCapsImpossible" xml:space="preserve">
+    <value>Ядро лежит там, где права на управление сетью не действуют: {0} (AppImage или раздел с nosuid). Установите службу туннеля в настройках или включите режим системного прокси.</value>
+  </data>
+  <data name="Linux_NoSetcap" xml:space="preserve">
+    <value>Не найдена утилита setcap: установите пакет libcap2-bin (Debian, Ubuntu) или libcap (Fedora, Arch).</value>
+  </data>
   <data name="Linux_TunNeedsCap" xml:space="preserve">
     <value>Для TUN ядру нужны права на управление сетью. Выдайте их один раз: sudo setcap cap_net_admin,cap_net_raw,cap_net_bind_service+ep "{0}" - или используйте режим системного прокси.</value>
   </data>

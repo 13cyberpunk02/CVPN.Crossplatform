@@ -50,25 +50,76 @@ internal static class Tool
 /// <summary>
 /// Права на TUN под Linux. Нужен root или capability CAP_NET_ADMIN у самого
 /// sing-box - второе удобнее: выдаётся один раз через setcap, и приложение
-/// дальше работает от обычного пользователя.
+/// дальше работает от обычного пользователя. Если прав нет, приложение выдаёт
+/// их само через pkexec - polkit покажет системное окно пароля.
 /// </summary>
 [SupportedOSPlatform("linux")]
 public sealed class LinuxTunPrivileges(Func<string> corePath) : ITunPrivileges
 {
+    /// <summary>То же, что пользователю раньше предлагалось выполнить руками.</summary>
+    private const string Capabilities = "cap_net_admin,cap_net_raw,cap_net_bind_service+ep";
+
+    // Флаги монтирования из statvfs
+    private const ulong MountReadOnly = 1;
+    private const ulong MountNoSuid = 2;
+
+    // Смещение f_flag в struct statvfs на 64-битном Linux (glibc и musl):
+    // восемь 64-битных счётчиков и f_fsid перед ним
+    private const int StatvfsFlagOffset = 72;
+
     [DllImport("libc")]
     private static extern uint geteuid();
 
     [DllImport("libc", SetLastError = true)]
     private static extern nint getxattr(string path, string name, byte[] value, nint size);
 
-    public Task<(PrivilegeOutcome Outcome, string Message)> EnsureAsync()
+    [DllImport("libc", SetLastError = true)]
+    private static extern int statvfs(string path, byte[] buffer);
+
+    public async Task<(PrivilegeOutcome Outcome, string Message)> EnsureAsync()
     {
-        if (geteuid() == 0) return Task.FromResult((PrivilegeOutcome.Ready, ""));
+        if (geteuid() == 0) return (PrivilegeOutcome.Ready, "");
 
         var path = corePath();
-        if (HasNetAdmin(path)) return Task.FromResult((PrivilegeOutcome.Ready, ""));
+        if (HasNetAdmin(path)) return (PrivilegeOutcome.Ready, "");
 
-        return Task.FromResult((PrivilegeOutcome.Failed, Loc.T("Linux_TunNeedsCap", path)));
+        // AppImage монтируется только для чтения и с nosuid, архив могли распаковать
+        // на раздел с nosuid: setcap там либо не запишется, либо не подействует.
+        // Просить пароль бессмысленно - сразу говорим, что делать
+        if (MountIgnoresCapabilities(path)) return (PrivilegeOutcome.Failed, Loc.T("Linux_TunCapsImpossible", path));
+
+        var setcap = FindSetcap();
+        if (setcap is null)
+            return (PrivilegeOutcome.Failed, $"{Loc.T("Linux_NoSetcap")} {Loc.T("Linux_TunNeedsCap", path)}");
+
+        var (cancelled, error) = await Root.ExecAsync(setcap, [Capabilities, path]);
+        if (cancelled) return (PrivilegeOutcome.Cancelled, Loc.T("Linux_AuthCancelled"));
+        if (error.Length > 0) return (PrivilegeOutcome.Failed, $"{error.TrimEnd('.')}. {Loc.T("Linux_TunNeedsCap", path)}");
+
+        // setcap отработал, а прав нет - например, файловая система не хранит xattr
+        return HasNetAdmin(path)
+            ? (PrivilegeOutcome.Ready, "")
+            : (PrivilegeOutcome.Failed, Loc.T("Linux_TunNeedsCap", path));
+    }
+
+    /// <summary>setcap лежит в sbin, которого в PATH пользователя может не быть.</summary>
+    private static string? FindSetcap() =>
+        new[] { "/usr/sbin/setcap", "/sbin/setcap", "/usr/bin/setcap" }.FirstOrDefault(File.Exists);
+
+    /// <summary>
+    /// Раздел только для чтения (setcap не запишет) или с nosuid (ядро Linux
+    /// игнорирует capabilities файлов при запуске с такого раздела).
+    /// </summary>
+    private static bool MountIgnoresCapabilities(string path)
+    {
+        if (!Environment.Is64BitProcess) return false;
+
+        var buffer = new byte[512];
+        // Не удалось узнать - пусть попробует setcap, ошибка будет видна
+        if (statvfs(path, buffer) != 0) return false;
+
+        var flags = BitConverter.ToUInt64(buffer, StatvfsFlagOffset);
+        return (flags & (MountReadOnly | MountNoSuid)) != 0;
     }
 
     /// <summary>

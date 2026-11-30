@@ -24,8 +24,19 @@ internal static class Root
     /// <summary>Код возврата pkexec, когда пользователь закрыл окно пароля.</summary>
     private const int PkexecDismissed = 126;
 
-    /// <summary>Пустая строка - успех, иначе текст ошибки.</summary>
+    /// <summary>Пустая строка - успех, иначе текст ошибки (в том числе «отменено пользователем»).</summary>
     public static async Task<string> RunAsync(string file, IEnumerable<string> args, string? stdin = null)
+    {
+        var (cancelled, error) = await ExecAsync(file, args, stdin);
+        return cancelled ? Loc.T("Linux_AuthCancelled") : error;
+    }
+
+    /// <summary>
+    /// То же, но отмену видно отдельно: пользователь закрыл окно пароля - это
+    /// его решение, а не ошибка, и показывать её как сбой не нужно.
+    /// </summary>
+    public static async Task<(bool Cancelled, string Error)> ExecAsync(
+        string file, IEnumerable<string> args, string? stdin = null)
     {
         string runner;
         var argv = new List<string>();
@@ -36,7 +47,7 @@ internal static class Root
         }
         else
         {
-            if (!Tool.Exists("pkexec")) return Loc.T("Linux_NoPkexec");
+            if (!Tool.Exists("pkexec")) return (false, Loc.T("Linux_NoPkexec"));
             runner = "pkexec";
             argv.Add(file);
         }
@@ -55,7 +66,7 @@ internal static class Root
             foreach (var a in argv) info.ArgumentList.Add(a);
 
             using var process = Process.Start(info);
-            if (process is null) return $"{runner}: start failed";
+            if (process is null) return (false, $"{runner}: start failed");
 
             if (stdin is not null)
             {
@@ -67,15 +78,15 @@ internal static class Root
             var error = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
 
-            if (process.ExitCode == 0) return "";
-            if (!IsRoot && process.ExitCode == PkexecDismissed) return Loc.T("Linux_AuthCancelled");
+            if (process.ExitCode == 0) return (false, "");
+            if (!IsRoot && process.ExitCode == PkexecDismissed) return (true, "");
 
             var text = ((await error) + " " + (await output)).Trim();
-            return text.Length > 0 ? text : $"{Path.GetFileName(file)}: code {process.ExitCode}";
+            return (false, text.Length > 0 ? text : $"{Path.GetFileName(file)}: code {process.ExitCode}");
         }
         catch (Exception ex)
         {
-            return ex.Message;
+            return (false, ex.Message);
         }
     }
 }
