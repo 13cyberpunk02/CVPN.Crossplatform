@@ -36,6 +36,9 @@ version are read as is.
 ## Features
 
 - **Protocols:** VLESS (Reality, WebSocket, XHTTP), AnyTLS, NaiveProxy (not on Android).
+- **Tailscale** (Windows and Linux): internet through your own exit node and access to your
+  tailnet devices alongside the regular VPN, sign-in with an auth key or a link, your own
+  Headscale. See [Tailscale](#tailscale).
 - **Profiles:** `vless://`, `anytls://`, `naive+https://` links, importing a sing-box
   configuration from a file, a QR code scanner on Android, export and sharing, latency
   check for all servers.
@@ -138,8 +141,51 @@ TUN needs administrator rights. Three options:
 - ByeDPI and the core are built in; no paths to set.
 - arm64 only, which covers almost every phone from recent years.
 - NaiveProxy is not available on Android, same as in the official sing-box build.
+- Tailscale is not available on Android yet: the phone core is built without it to keep the
+  APK small.
 - On the first in-app update Android asks to let CVPN install apps; the settings open by
   themselves.
+
+## Tailscale
+
+A Tailscale profile joins this device to your tailnet. Internet goes through an **exit node** -
+your home server, VPS or router - and tailnet devices (`100.x.y.z` addresses and `*.ts.net`
+names) stay reachable even when another server is selected.
+
+**Create a profile:** "Profiles → Manually → Tailscale". Fields:
+
+- **Auth key** - optional. Without it, a "Sign in to Tailscale" button appears on the main page
+  on the first connection and opens the sign-in page in your browser.
+- **Exit node** - name or address of the device the internet goes through. Empty - tailnet
+  access only, internet does not go through this profile.
+- **Control server** - empty for Tailscale, the address of your own Headscale otherwise.
+- **Device name** and **"Accept routes"** (subnet routers) - optional.
+
+### What to set up in the Tailscale admin console
+
+The client alone is not enough: the tailnet is managed on the Tailscale website, in the admin
+console at [login.tailscale.com/admin](https://login.tailscale.com/admin). Without these steps
+the device either does not join the tailnet or no internet goes through the exit node.
+
+1. **Exit node.** On the device that will be the exit, turn on "Run exit node" in the Tailscale
+   app (or `tailscale set --advertise-exit-node`). Then in the console:
+   **Machines → that device → Edit route settings → Use as exit node**. Until the exit node is
+   approved in the console, CVPN cannot route traffic through it.
+2. **Sign CVPN in.** Either press "Sign in to Tailscale" and sign in with your account, or create
+   a key: **Settings → Keys → Generate auth key** - and paste it into the profile. If Device
+   approval is turned on in your tailnet, approve the new device under **Machines**.
+3. **Node key expiry.** By default Tailscale requires signing in again every 180 days. To keep
+   CVPN in the tailnet, choose **Disable key expiry** for the CVPN device under **Machines** -
+   or just sign in again when the button appears.
+4. **Subnet routes** (if needed): advertise them on a tailnet router, approve them in the console
+   (**Edit route settings**) and turn on "Accept routes" in the CVPN profile.
+5. **MagicDNS** - for `*.ts.net` names: make sure it is enabled under **DNS** in the console.
+6. **Access rules (ACLs)** must allow this device to use the exit node and reach the devices
+   you need. The default policy allows everything; if you changed it, check it.
+
+**Headscale:** the same is done with Headscale commands on the server - approve the exit node
+routes and create a pre-auth key. Put the server address into the "Control server" field.
+Headscale has its own MagicDNS domain, so devices are reachable by their `100.x.y.z` addresses.
 
 ## Data
 
@@ -149,9 +195,10 @@ TUN needs administrator rights. Three options:
 | Linux | `~/.config/CVPN` |
 | Android | the app's internal storage |
 
-Passwords and UUIDs in `profiles.json` are encrypted: with DPAPI on Windows (files from the
-previous version are readable), with AES-GCM and a key stored next to the data on Linux and
-Android.
+Passwords, UUIDs and Tailscale auth keys in `profiles.json` are encrypted: with DPAPI on
+Windows (files from the previous version are readable), with AES-GCM and a key stored next to
+the data on Linux and Android. Tailscale node state (device keys, sign-in) lives in the
+`tailscale` subfolder, one per profile; delete it to make the device sign in to the tailnet again.
 
 ## FAQ
 
