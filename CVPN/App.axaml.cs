@@ -32,13 +32,17 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-#if DEBUG
-        this.AttachDeveloperTools();
-#endif
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
+#if DEBUG
+        // Только в настоящем запуске - с окном или активностью Android. Тесты интерфейса
+        // создают приложение без них и заново на каждый тест, а инструменты
+        // разработчика подключаются один раз на процесс
+        if (ApplicationLifetime is not null) this.AttachDeveloperTools();
+#endif
+
         AppPaths.EnsureCreated();
 
         // Язык применяется до создания разметки: она читает переводы при разборе

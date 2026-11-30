@@ -25,6 +25,10 @@ jobs:
       - name: Тесты
         run: dotnet test CVPN.Tests/CVPN.Tests.csproj --configuration Release --logger "console;verbosity=normal"
 
+      # Окна рисуются без экрана (Avalonia.Headless): разметка, стили и привязки во время работы
+      - name: Тесты интерфейса
+        run: dotnet test CVPN.UiTests/CVPN.UiTests.csproj --configuration Release --logger "console;verbosity=normal"
+
       - name: Сборка десктопа
         run: dotnet build CVPN.Desktop/CVPN.Desktop.csproj --configuration Release
 

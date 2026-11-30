@@ -13,5 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="CVPN.Tests" />
+    <InternalsVisibleTo Include="CVPN.UiTests" />
   </ItemGroup>
 </Project>

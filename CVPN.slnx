@@ -11,5 +11,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="CVPN.Tests/CVPN.Tests.csproj" />
+    <Project Path="CVPN.UiTests/CVPN.UiTests.csproj" />
   </Folder>
 </Solution>
