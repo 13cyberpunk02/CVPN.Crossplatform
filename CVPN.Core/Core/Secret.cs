@@ -47,12 +47,20 @@ public static class Secret
 
             return AesPrefix + AesEncrypt(Encoding.UTF8.GetBytes(plain));
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            // Шифрование недоступно - лучше сохранить как есть, чем потерять профиль
+            // Шифрование недоступно - лучше сохранить как есть, чем потерять профиль.
+            // Но молчать нельзя: учётные данные легли на диск открытым текстом
+            ProtectFailureCount++;
+            Shared.FileLog.Current.Write($"[cvpn] could not encrypt a secret, stored as plain text: {ex.Message}");
             return plain;
         }
     }
+
+    /// <summary>Сколько значений пришлось сохранить без шифрования с момента сброса.</summary>
+    public static int ProtectFailureCount { get; private set; }
+
+    public static void ResetProtectFailures() => ProtectFailureCount = 0;
 
     /// <summary>
     /// Расшифровывает значение. Строку без метки возвращает как есть - так

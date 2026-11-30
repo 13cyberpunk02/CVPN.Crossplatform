@@ -916,7 +916,22 @@ public sealed class MainViewModel : ObservableObject
         _state.RoutingProfiles = [.. RoutingProfiles];
         _state.ActiveRoutingProfile = ActiveRouting.Name;
         _state.Settings = Settings;
-        ProfileStore.Save(_state);
+
+        try
+        {
+            var warning = ProfileStore.Save(_state);
+            if (warning.Length > 0)
+            {
+                Status = warning;
+                Append($"[cvpn] {warning}");
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Нет места или файл заблокирован: изменения в памяти живы, сообщаем, а не падаем
+            Status = Loc.T("Store_SaveFailed", ex.Message);
+            Append($"[cvpn] {Status}");
+        }
     }
 
     /// <summary>Открывает сгенерированный config.json - удобно сверить с рабочим вручную.</summary>

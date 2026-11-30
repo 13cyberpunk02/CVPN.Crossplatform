@@ -824,6 +824,12 @@
   <data name="State_FailedCaps" xml:space="preserve">
     <value>ОШИБКА</value>
   </data>
+  <data name="Store_EncryptFailed" xml:space="preserve">
+    <value>Не удалось зашифровать значений: {0}. Они сохранены открытым текстом, подробности в логе.</value>
+  </data>
+  <data name="Store_SaveFailed" xml:space="preserve">
+    <value>Не удалось сохранить профили: {0}</value>
+  </data>
   <data name="Store_DecryptFailed" xml:space="preserve">
     <value>Не удалось расшифровать значений: {0}. Учётные данные придётся ввести заново.</value>
   </data>

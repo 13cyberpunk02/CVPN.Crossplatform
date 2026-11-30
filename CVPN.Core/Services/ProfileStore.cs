@@ -62,10 +62,25 @@ public static class ProfileStore
         }
     }
 
-    public static void Save(StoredState state)
+    /// <summary>
+    /// Сохраняет состояние. Возвращает предупреждение для пользователя или пустую строку.
+    /// Пишет во временный файл и подменяет им старый: обрыв посреди записи
+    /// (выключили питание, кончилось место) не оставит profiles.json обрезанным.
+    /// </summary>
+    public static string Save(StoredState state)
     {
         AppPaths.EnsureCreated();
-        File.WriteAllText(AppPaths.ProfilesFile, JsonSerializer.Serialize(state, Options));
+
+        Core.Secret.ResetProtectFailures();
+        var json = JsonSerializer.Serialize(state, Options);
+
+        var temp = AppPaths.ProfilesFile + ".tmp";
+        File.WriteAllText(temp, json);
+        File.Move(temp, AppPaths.ProfilesFile, overwrite: true);
+
+        return Core.Secret.ProtectFailureCount > 0
+            ? Localization.Loc.T("Store_EncryptFailed", Core.Secret.ProtectFailureCount)
+            : "";
     }
 
     /// <summary>Набор правил, с которого разумно начинать: реклама в блок, частные адреса напрямую.</summary>

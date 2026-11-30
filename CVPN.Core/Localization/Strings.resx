@@ -824,6 +824,12 @@ Restart CVPN now?</value>
   <data name="State_FailedCaps" xml:space="preserve">
     <value>ERROR</value>
   </data>
+  <data name="Store_EncryptFailed" xml:space="preserve">
+    <value>Could not encrypt {0} values: they were saved as plain text. See the log for details.</value>
+  </data>
+  <data name="Store_SaveFailed" xml:space="preserve">
+    <value>Could not save profiles: {0}</value>
+  </data>
   <data name="Store_DecryptFailed" xml:space="preserve">
     <value>Could not decrypt {0} values. The credentials have to be entered again.</value>
   </data>
