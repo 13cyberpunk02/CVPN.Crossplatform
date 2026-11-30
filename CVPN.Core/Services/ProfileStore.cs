@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using CVPN.Models;
 using CVPN.Models.Enums;
 
@@ -11,12 +12,20 @@ public static class ProfileStore
     /// <summary>Заполняется при загрузке, если часть секретов не расшифровалась.</summary>
     public static string LastLoadWarning { get; private set; } = "";
 
-    private static readonly JsonSerializerOptions Options = new()
+    /// <summary>
+    /// Настройки файла прежние: отступы, перечисления строками, кириллица как есть.
+    /// Метаданные типов даёт генератор (<see cref="ProfilesJson"/>), а не рефлексия:
+    /// обрезка сборки не может отнять у него свойства профилей.
+    /// </summary>
+    internal static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         Converters = { new JsonStringEnumConverter() },
-        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        TypeInfoResolver = ProfilesJson.Default
     };
+
+    private static JsonTypeInfo<StoredState> StateInfo => (JsonTypeInfo<StoredState>)Options.GetTypeInfo(typeof(StoredState));
 
     public static StoredState Load()
     {
@@ -27,7 +36,7 @@ public static class ProfileStore
             Core.Secret.ResetFailures();
 
             var json = File.ReadAllText(AppPaths.ProfilesFile);
-            var state = JsonSerializer.Deserialize<StoredState>(json, Options) ?? Seed();
+            var state = JsonSerializer.Deserialize(json, StateInfo) ?? Seed();
             state.Migrate();
 
             // Файл перенесли с другой машины или из другой учётной записи:
@@ -72,7 +81,7 @@ public static class ProfileStore
         AppPaths.EnsureCreated();
 
         Core.Secret.ResetProtectFailures();
-        var json = JsonSerializer.Serialize(state, Options);
+        var json = JsonSerializer.Serialize(state, StateInfo);
 
         var temp = AppPaths.ProfilesFile + ".tmp";
         File.WriteAllText(temp, json);
@@ -107,3 +116,6 @@ public static class ProfileStore
         return state;
     }
 }
+/// <summary>Код сериализации profiles.json, написанный генератором при сборке.</summary>
+[JsonSerializable(typeof(StoredState))]
+internal sealed partial class ProfilesJson : JsonSerializerContext;

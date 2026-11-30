@@ -115,7 +115,8 @@ public static class ConfigSanitizer
                 set["path"] = full;
             }
 
-            kept.Add(set);
+            // Явно JsonNode: иначе C# выберет Add<T> с рефлексией, а служба собирается с обрезкой
+            kept.Add((JsonNode)set);
         }
 
         route["rule_set"] = kept;
@@ -156,7 +157,7 @@ public static class ConfigSanitizer
                     rule["rule_set"] = remaining;
                 }
 
-                kept.Add(rule);
+                kept.Add((JsonNode)rule);
             }
 
             node["rules"] = kept;

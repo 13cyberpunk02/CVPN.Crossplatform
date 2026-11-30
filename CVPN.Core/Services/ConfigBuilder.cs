@@ -83,7 +83,7 @@ public static class ConfigBuilder
         {
             var outbound = BuildOutbound(server);
             outbound["tag"] = tags[server];
-            outbounds.Add(outbound);
+            outbounds.AddNode(outbound);
         }
 
         var members = new JsonArray();
@@ -91,9 +91,9 @@ public static class ConfigBuilder
 
         if (hasAuto)
         {
-            members.Add(AutoTag);
+            members.AddNode(AutoTag);
 
-            outbounds.Add(new JsonObject
+            outbounds.AddNode(new JsonObject
             {
                 ["type"] = "urltest",
                 ["tag"] = AutoTag,
@@ -104,9 +104,9 @@ public static class ConfigBuilder
             });
         }
 
-        foreach (var server in servers) members.Add(tags[server]);
+        foreach (var server in servers) members.AddNode(tags[server]);
 
-        outbounds.Add(new JsonObject
+        outbounds.AddNode(new JsonObject
         {
             ["type"] = "selector",
             ["tag"] = ProxyTag,
@@ -115,11 +115,11 @@ public static class ConfigBuilder
             ["interrupt_exist_connections"] = false
         });
 
-        outbounds.Add(new JsonObject { ["type"] = "direct", ["tag"] = DirectTag });
+        outbounds.AddNode(new JsonObject { ["type"] = "direct", ["tag"] = DirectTag });
 
         if (ByeDpiActive(settings))
         {
-            outbounds.Add(new JsonObject
+            outbounds.AddNode(new JsonObject
             {
                 ["type"] = "socks",
                 ["tag"] = ByeDpiTag,
@@ -431,8 +431,7 @@ public static class ConfigBuilder
 
     private static JsonArray BuildInbounds(AppSettings s)
     {
-        var inbounds = new JsonArray
-        {
+        var inbounds = new JsonArray(
             new JsonObject
             {
                 ["type"] = "mixed",
@@ -440,7 +439,7 @@ public static class ConfigBuilder
                 ["listen"] = "127.0.0.1",
                 ["listen_port"] = s.MixedPort
             }
-        };
+        );
 
         if (s.TunEnabled)
         {
@@ -449,8 +448,8 @@ public static class ConfigBuilder
                 ["type"] = "tun",
                 ["tag"] = "tun-in",
                 ["address"] = s.TunIpv6
-                    ? new JsonArray { "172.19.0.1/30", TunIpv6Address }
-                    : new JsonArray { "172.19.0.1/30" },
+                    ? new JsonArray("172.19.0.1/30", TunIpv6Address)
+                    : new JsonArray("172.19.0.1/30"),
                 ["mtu"] = 9000,
                 ["auto_route"] = true,
                 ["strict_route"] = s.StrictRoute,
@@ -468,38 +467,37 @@ public static class ConfigBuilder
     {
         var byeDpi = ByeDpiActive(settings);
 
-        var routeRules = new JsonArray
-        {
+        var routeRules = new JsonArray(
             new JsonObject { ["action"] = "sniff" },
             new JsonObject { ["protocol"] = "dns", ["action"] = "hijack-dns" }
-        };
+        );
 
         if (byeDpi)
         {
-            routeRules.Add(new JsonObject
+            routeRules.AddNode(new JsonObject
             {
-                ["process_name"] = new JsonArray { Path.GetFileName(settings.ByeDpiPath) },
+                ["process_name"] = new JsonArray(Path.GetFileName(settings.ByeDpiPath)),
                 ["outbound"] = DirectTag
             });
         }
 
-        routeRules.Add(new JsonObject
+        routeRules.AddNode(new JsonObject
         {
             ["ip_cidr"] = new JsonArray(LoopbackCidrs.Select(x => (JsonNode)x).ToArray()),
             ["outbound"] = DirectTag
         });
 
-        routeRules.Add(new JsonObject
+        routeRules.AddNode(new JsonObject
         {
             ["domain_suffix"] = new JsonArray(LocalSuffixes.Select(x => (JsonNode)x).ToArray()),
             ["outbound"] = DirectTag
         });
 
-        routeRules.Add(new JsonObject { ["ip_is_private"] = true, ["outbound"] = DirectTag });
+        routeRules.AddNode(new JsonObject { ["ip_is_private"] = true, ["outbound"] = DirectTag });
 
         if (settings is { TunEnabled: true, TunIpv6: true })
         {
-            routeRules.Add(new JsonObject { ["ip_version"] = 6, ["action"] = "reject" });
+            routeRules.AddNode(new JsonObject { ["ip_version"] = 6, ["action"] = "reject" });
         }
 
         foreach (var rule in rules)
@@ -508,9 +506,9 @@ public static class ConfigBuilder
             if (node is null) continue;
 
             if (byeDpi && settings.ByeDpiBlockQuic && rule.Action == RouteAction.ByeDpi)
-                routeRules.Add(QuicTwin(node));
+                routeRules.AddNode(QuicTwin(node));
 
-            routeRules.Add(node);
+            routeRules.AddNode(node);
         }
 
         var route = new JsonObject
@@ -553,34 +551,34 @@ public static class ConfigBuilder
             {
                 var tag = $"geosite-{value}";
                 AddRemoteRuleSet(ruleSets, seen, tag, $"{GeositeBase}/{tag}.srs");
-                node["rule_set"] = new JsonArray { tag };
+                node["rule_set"] = new JsonArray(tag);
                 break;
             }
             case MatchKind.Geoip:
             {
                 var tag = $"geoip-{value.ToLowerInvariant()}";
                 AddRemoteRuleSet(ruleSets, seen, tag, $"{GeoipBase}/{tag}.srs");
-                node["rule_set"] = new JsonArray { tag };
+                node["rule_set"] = new JsonArray(tag);
                 break;
             }
             case MatchKind.Domain:
-                node["domain"] = new JsonArray { value };
+                node["domain"] = new JsonArray(value);
                 break;
             case MatchKind.DomainSuffix:
-                node["domain_suffix"] = new JsonArray { value };
+                node["domain_suffix"] = new JsonArray(value);
                 break;
             case MatchKind.DomainKeyword:
-                node["domain_keyword"] = new JsonArray { value };
+                node["domain_keyword"] = new JsonArray(value);
                 break;
             case MatchKind.Process:
-                node["process_name"] = new JsonArray { value };
+                node["process_name"] = new JsonArray(value);
                 break;
 
             case MatchKind.RuleSetRemote:
             {
                 var tag = SetTag(value);
                 AddRemoteRuleSet(ruleSets, seen, tag, value);
-                node["rule_set"] = new JsonArray { tag };
+                node["rule_set"] = new JsonArray(tag);
                 break;
             }
 
@@ -588,7 +586,7 @@ public static class ConfigBuilder
             {
                 var tag = SetTag(value);
                 AddLocalRuleSet(ruleSets, seen, tag, value);
-                node["rule_set"] = new JsonArray { tag };
+                node["rule_set"] = new JsonArray(tag);
                 break;
             }
             default:
@@ -609,7 +607,7 @@ public static class ConfigBuilder
 
         twin.Remove("outbound");
         twin["network"] = "udp";
-        twin["port"] = new JsonArray { 443 };
+        twin["port"] = new JsonArray(443);
         twin["action"] = "reject";
 
         return twin;
@@ -647,7 +645,7 @@ public static class ConfigBuilder
     {
         if (!seen.Add(tag)) return;
 
-        sets.Add(new JsonObject
+        sets.AddNode(new JsonObject
         {
             ["type"] = "local",
             ["tag"] = tag,
@@ -660,7 +658,7 @@ public static class ConfigBuilder
     {
         if (!seen.Add(tag)) return;
 
-        sets.Add(new JsonObject
+        sets.AddNode(new JsonObject
         {
             ["type"] = "remote",
             ["tag"] = tag,
@@ -682,20 +680,19 @@ public static class ConfigBuilder
     private static JsonObject BuildDns(
         List<RouteRule> rules, AppSettings s, JsonArray ruleSets, HashSet<string> seen)
     {
-        var dnsRules = new JsonArray
-        {
+        var dnsRules = new JsonArray(
             new JsonObject
             {
                 ["domain_suffix"] = new JsonArray(LocalSuffixes.Select(x => (JsonNode)x).ToArray()),
                 ["server"] = "dns-local"
             }
-        };
+        );
 
         if (s is { TunEnabled: true, TunIpv6: true })
         {
-            dnsRules.Add(new JsonObject
+            dnsRules.AddNode(new JsonObject
             {
-                ["query_type"] = new JsonArray { "AAAA" },
+                ["query_type"] = new JsonArray("AAAA"),
                 ["action"] = "predefined",
                 ["rcode"] = "NOERROR"
             });
@@ -704,20 +701,19 @@ public static class ConfigBuilder
         foreach (var rule in rules.Where(r => r.Action == RouteAction.Direct))
         {
             var node = ToDnsRule(rule, ruleSets, seen);
-            if (node is not null) dnsRules.Add(node);
+            if (node is not null) dnsRules.AddNode(node);
         }
 
         return new JsonObject
         {
-            ["servers"] = new JsonArray
-            {
+            ["servers"] = new JsonArray(
                 RemoteDnsServer(s),
                 new JsonObject
                 {
                     ["tag"] = "dns-local",
                     ["type"] = "local"
                 }
-            },
+            ),
             ["rules"] = dnsRules,
             ["final"] = "dns-remote",
             ["strategy"] = "prefer_ipv4",
@@ -800,19 +796,19 @@ public static class ConfigBuilder
         switch (rule.Match)
         {
             case MatchKind.Domain:
-                node["domain"] = new JsonArray { value };
+                node["domain"] = new JsonArray(value);
                 break;
             case MatchKind.DomainSuffix:
-                node["domain_suffix"] = new JsonArray { value };
+                node["domain_suffix"] = new JsonArray(value);
                 break;
             case MatchKind.DomainKeyword:
-                node["domain_keyword"] = new JsonArray { value };
+                node["domain_keyword"] = new JsonArray(value);
                 break;
             case MatchKind.RuleSetLocal:
             {
                 var tag = SetTag(value);
                 AddLocalRuleSet(ruleSets, seen, tag, value);
-                node["rule_set"] = new JsonArray { tag };
+                node["rule_set"] = new JsonArray(tag);
                 break;
             }
             default:
@@ -822,4 +818,12 @@ public static class ConfigBuilder
         node["server"] = "dns-local";
         return node;
     }
+
+    /// <summary>
+    /// Добавить узел в массив. У JsonArray есть и Add&lt;T&gt;(T), и Add(JsonNode?), и для
+    /// JsonObject или строки C# выбирает обобщённый - он работает через рефлексию и
+    /// при обрезке сборки может сломаться. Здесь всегда необобщённый: строки и числа
+    /// становятся JsonValue через неявное приведение, без рефлексии.
+    /// </summary>
+    private static void AddNode(this JsonArray array, JsonNode? node) => array.Add(node);
 }

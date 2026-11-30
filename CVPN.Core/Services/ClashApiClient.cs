@@ -153,7 +153,7 @@ public sealed class ClashApiClient : IClashApi, IAsyncDisposable
         try
         {
             using var body = new StringContent(
-                JsonSerializer.Serialize(new { name = outboundTag }), Encoding.UTF8, "application/json");
+                new System.Text.Json.Nodes.JsonObject { ["name"] = outboundTag }.ToJsonString(), Encoding.UTF8, "application/json");
  
             using var response = await Http.PutAsync(url, body, ct);
             return response.IsSuccessStatusCode;

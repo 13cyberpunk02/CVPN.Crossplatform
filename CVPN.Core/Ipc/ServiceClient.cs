@@ -24,7 +24,7 @@ public static class ServiceClient
 
             await pipe.ConnectAsync(cts.Token);
 
-            var payload = JsonSerializer.SerializeToUtf8Bytes(request, IpcContract.Json);
+            var payload = JsonSerializer.SerializeToUtf8Bytes(request, IpcContract.Json.IpcRequest);
             await pipe.WriteAsync(payload, cts.Token);
             await pipe.FlushAsync(cts.Token);
 
@@ -33,8 +33,8 @@ public static class ServiceClient
 
             return read == 0
                 ? null
-                : JsonSerializer.Deserialize<IpcResponse>(
-                    Encoding.UTF8.GetString(buffer, 0, read), IpcContract.Json);
+                : JsonSerializer.Deserialize(
+                    Encoding.UTF8.GetString(buffer, 0, read), IpcContract.Json.IpcResponse);
         }
         catch (Exception)
         {

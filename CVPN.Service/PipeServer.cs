@@ -145,8 +145,8 @@ public sealed class PipeServer(CoreRunner runner, string corePath, string dataDi
         var read = await pipe.ReadAsync(buffer, ct);
         if (read == 0) return;
 
-        var request = JsonSerializer.Deserialize<IpcRequest>(
-            Encoding.UTF8.GetString(buffer, 0, read), IpcContract.Json);
+        var request = JsonSerializer.Deserialize(
+            Encoding.UTF8.GetString(buffer, 0, read), IpcContract.Json.IpcRequest);
 
         var response = request is null
             ? new IpcResponse { Ok = false, Message = "Некорректный запрос" }
@@ -155,7 +155,7 @@ public sealed class PipeServer(CoreRunner runner, string corePath, string dataDi
         response.Running = runner.IsRunning;
         response.Log = runner.DrainLog();
 
-        var payload = JsonSerializer.SerializeToUtf8Bytes(response, IpcContract.Json);
+        var payload = JsonSerializer.SerializeToUtf8Bytes(response, IpcContract.Json.IpcResponse);
 
         await pipe.WriteAsync(payload, ct);
         await pipe.FlushAsync(ct);

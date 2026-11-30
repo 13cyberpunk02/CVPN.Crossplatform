@@ -29,12 +29,19 @@ public static class IpcContract
     /// </summary>
     public static string PipeAddress => OperatingSystem.IsWindows() ? PipeName : UnixSocketPath;
 
-    public static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new JsonStringEnumConverter() }
-    };
+    /// <summary>
+    /// Сериализация сообщений без рефлексии: код для них пишет генератор при сборке,
+    /// и обрезка сборки ничего не может у него отнять. Формат прежний - camelCase,
+    /// перечисления строками, - так что новая версия приложения понимает уже
+    /// установленную службу и наоборот.
+    /// </summary>
+    public static IpcJson Json => IpcJson.Default;
 }
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(IpcRequest))]
+[JsonSerializable(typeof(IpcResponse))]
+public sealed partial class IpcJson : JsonSerializerContext;
 
 public enum IpcCommand
 {

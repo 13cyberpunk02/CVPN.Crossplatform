@@ -8,4 +8,15 @@
     <!-- Ошибки nullable ловятся при сборке, а не на телефоне пользователя -->
     <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
   </PropertyGroup>
+
+  <!--
+    Приложение, служба и Android собираются с обрезкой неиспользуемого кода. Код,
+    который через рефлексию тянет то, что обрезка выкинет (JSON без генератора,
+    обобщённый JsonArray.Add и т.п.), ломается только у пользователя - поэтому
+    анализатор включён всегда, а IL2026 - ошибка сборки. Тестам рефлексия можно.
+  -->
+  <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('Tests'))">
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026</WarningsAsErrors>
+  </PropertyGroup>
 </Project>
