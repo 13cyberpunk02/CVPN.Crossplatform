@@ -27,3 +27,26 @@ jobs:
 
       - name: Сборка десктопа
         run: dotnet build CVPN.Desktop/CVPN.Desktop.csproj --configuration Release
+
+  # Android-проект не входит в тесты, и без этой сборки его поломка всплывала
+  # только при релизе. Нативные библиотеки не нужны: без них сборка лишь предупреждает
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Рабочая нагрузка Android
+        run: dotnet workload install android
+
+      - name: Сборка Android
+        run: dotnet build CVPN.Android/CVPN.Android.csproj --configuration Debug

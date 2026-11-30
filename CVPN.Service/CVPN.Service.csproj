@@ -2,8 +2,6 @@
     <!-- Служба туннеля: служба Windows и юнит systemd на Linux, один код -->
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
-        <Nullable>enable</Nullable>
-        <ImplicitUsings>enable</ImplicitUsings>
         <OutputType>Exe</OutputType>
         <RootNamespace>CVPN.Service</RootNamespace>
         <AssemblyName>CVPN.Service</AssemblyName>

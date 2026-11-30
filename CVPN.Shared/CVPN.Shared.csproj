@@ -2,8 +2,6 @@
   <!-- Код, общий для приложения и службы: протокол IPC, логи, остановка процессов. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CVPN</RootNamespace>
   </PropertyGroup>
 </Project>

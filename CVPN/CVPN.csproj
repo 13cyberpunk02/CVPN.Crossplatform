@@ -1,9 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
-    <Nullable>enable</Nullable>
-    <LangVersion>latest</LangVersion>
-    <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>CVPN</RootNamespace>
     <!-- Имя CVPN занято исполняемым файлом (CVPN.exe из CVPN.Desktop) -->
     <AssemblyName>CVPN.UI</AssemblyName>

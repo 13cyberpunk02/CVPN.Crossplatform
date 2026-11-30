@@ -1,0 +1,11 @@
+<Project>
+  <!-- Общее для всех проектов решения. Целевая платформа остаётся в каждом .csproj:
+       у Android она своя (net10.0-android). -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!-- Ошибки nullable ловятся при сборке, а не на телефоне пользователя -->
+    <WarningsAsErrors>$(WarningsAsErrors);nullable</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
