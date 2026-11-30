@@ -16,7 +16,7 @@
 
 set -euo pipefail
 
-SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.3}"
+SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.6}"
 GO_VERSION="${GO_VERSION:-1.26.8}"
 TAGS="with_utls,with_clash_api,with_quic,badlinkname,tfogo_checklinkname0"
 

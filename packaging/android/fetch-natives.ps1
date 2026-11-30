@@ -1,5 +1,5 @@
 param(
-    [string]$SingBoxVersion = "1.14.3",
+    [string]$SingBoxVersion = "1.14.6",
     [string]$HevVersion = "2.19.3",
     [string]$ByeDpiVersion = "0.17.3"
 )

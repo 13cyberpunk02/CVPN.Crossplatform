@@ -1,6 +1,6 @@
 param(
     [string]$Version = "1.0.0",
-    [string]$SingBoxVersion = "1.14.3",
+    [string]$SingBoxVersion = "1.14.6",
     [string]$ByeDpiVersion = "0.17.3",
     # При смене версии ByeDPI нужно обновить и хеш: сборка с чужим архивом остановится
     [string]$ByeDpiSha256 = "70d2c94147193cb915f9c6eb5144b8d404dacbcfa90bda2383b6b211afafa456",

@@ -10,7 +10,7 @@
 set -euo pipefail
 
 VERSION="${1:?usage: build.sh <version>}"
-SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.3}"
+SINGBOX_VERSION="${SINGBOX_VERSION:-1.14.6}"
 BYEDPI_VERSION="${BYEDPI_VERSION:-0.17.3}"
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -11,7 +11,7 @@ on:
         default: '1.0.0'
 
 env:
-  SINGBOX_VERSION: '1.14.3'
+  SINGBOX_VERSION: '1.14.6'
   BYEDPI_VERSION: '0.17.3'
 
 permissions:
