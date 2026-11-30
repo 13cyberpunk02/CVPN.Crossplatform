@@ -126,6 +126,26 @@ public class ConnectionFlowTests
         Assert.Equal("TUN", t.Vm.ModeTitle);
     });
 
+    // ===================== вход в Tailscale =====================
+
+    [Fact]
+    public void Tailscale_sign_in_link_shows_a_button_until_disconnect() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        await t.ToggleAsync();
+        Assert.False(t.Vm.NeedsTailscaleLogin);
+
+        await t.Backend.EmitAsync(
+            "+0300 2026-12-01 10:15:02 INFO endpoint/tailscale[Home]: Waiting for authentication: https://login.tailscale.com/a/1a2b3c");
+        await TunnelHarness.WaitUntil(() => t.Vm.NeedsTailscaleLogin, "sign-in button shown");
+
+        Assert.Equal("https://login.tailscale.com/a/1a2b3c", t.Vm.Tunnel.LoginUrl);
+        Assert.True(t.Vm.OpenTailscaleLogin.CanExecute(null));
+
+        await t.ToggleAsync();
+        Assert.False(t.Vm.NeedsTailscaleLogin);
+    });
+
     // ===================== медленный старт ядра =====================
 
     [Fact]

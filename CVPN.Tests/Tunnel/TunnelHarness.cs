@@ -370,7 +370,7 @@ public sealed class Nothing : IDialogService, IFilePicker, IClipboardService, IL
     public static Nothing Instance { get; } = new();
 
     public Task<bool> ConfirmAsync(string message) => Task.FromResult(true);
-    public Task<ServerProfile?> EditProfileAsync(ServerProfile? existing) => Task.FromResult<ServerProfile?>(null);
+    public Task<ServerProfile?> EditProfileAsync(ServerProfile? existing, IReadOnlyList<CVPN.Models.Enums.ProtocolKind> protocols) => Task.FromResult<ServerProfile?>(null);
     public Task ShowExportAsync(string payload, string title, string subtitle) => Task.CompletedTask;
 
     public Task<PickedFile?> OpenAsync(string title, IReadOnlyList<FileFilter> filters, string? startDirectory = null) =>

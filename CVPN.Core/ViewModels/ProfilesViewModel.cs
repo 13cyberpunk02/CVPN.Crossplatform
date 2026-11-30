@@ -411,7 +411,7 @@ public sealed class ProfilesViewModel : PageViewModel
 
     private async Task EditAsync(ServerProfile? existing)
     {
-        var result = await Shell.Platform.Dialogs.EditProfileAsync(existing);
+        var result = await Shell.Platform.Dialogs.EditProfileAsync(existing, Shell.AvailableProtocols);
         if (result is null) return;
 
         if (existing is null)
@@ -472,7 +472,7 @@ public sealed class ProfilesViewModel : PageViewModel
     private async Task EnsureLatencyAsync()
     {
         if (IsBusy) return;
-        if (Profiles.All(p => p.LatencyMs >= 0)) return;
+        if (Profiles.Where(p => !p.IsTailscale).All(p => p.LatencyMs >= 0)) return;
 
         await PingAsync(onlyUnknown: true);
     }
@@ -483,9 +483,11 @@ public sealed class ProfilesViewModel : PageViewModel
     /// </summary>
     private async Task PingAsync(bool onlyUnknown = false)
     {
-        var targets = onlyUnknown
-            ? Profiles.Where(p => p.LatencyMs < 0).ToList()
-            : Profiles.ToList();
+        // У Tailscale нет адреса сервера - TCP-замер ему не подходит, задержку
+        // покажет замер через ядро после подключения
+        var targets = Profiles
+            .Where(p => !p.IsTailscale && (!onlyUnknown || p.LatencyMs < 0))
+            .ToList();
 
         if (targets.Count == 0) return;
 

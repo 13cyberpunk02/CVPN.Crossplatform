@@ -23,9 +23,9 @@ public sealed class OverlayDialogService(IClipboardService clipboard) : IDialogS
     public Task<bool> ConfirmAsync(string message) =>
         ShowAsync<bool>(close => new ConfirmView(message, close), cancelResult: false);
 
-    public async Task<ServerProfile?> EditProfileAsync(ServerProfile? existing)
+    public async Task<ServerProfile?> EditProfileAsync(ServerProfile? existing, IReadOnlyList<CVPN.Models.Enums.ProtocolKind> protocols)
     {
-        var vm = new ProfileEditorViewModel(existing);
+        var vm = new ProfileEditorViewModel(existing, protocols);
         var saved = await ShowAsync<bool>(close => new ProfileEditorView(vm, close), cancelResult: false);
         return saved ? vm.Draft : null;
     }

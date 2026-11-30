@@ -254,6 +254,45 @@
   <data name="Editor_NeedCredentials" xml:space="preserve">
     <value>Для NaiveProxy нужны имя пользователя и пароль</value>
   </data>
+  <data name="Editor_BadControlUrl" xml:space="preserve">
+    <value>Адрес сервера координации должен начинаться с https:// или http://</value>
+  </data>
+  <data name="Editor_TailscaleHint" xml:space="preserve">
+    <value>Это устройство войдёт в ваш tailnet. Его устройства будут доступны вместе с VPN, а через exit node пойдёт и интернет.</value>
+  </data>
+  <data name="Editor_AuthKey" xml:space="preserve">
+    <value>Ключ авторизации</value>
+  </data>
+  <data name="Editor_AuthKeyHint" xml:space="preserve">
+    <value>Необязательно: без ключа при первом подключении появится ссылка для входа.</value>
+  </data>
+  <data name="Editor_ExitNode" xml:space="preserve">
+    <value>Exit node</value>
+  </data>
+  <data name="Editor_ExitNodeHint" xml:space="preserve">
+    <value>Имя или адрес устройства tailnet, через которое пойдёт интернет. Пусто - только tailnet.</value>
+  </data>
+  <data name="Editor_ControlUrl" xml:space="preserve">
+    <value>Сервер координации</value>
+  </data>
+  <data name="Editor_ControlUrlHint" xml:space="preserve">
+    <value>Пусто - серверы Tailscale. Для своего Headscale укажите его адрес.</value>
+  </data>
+  <data name="Editor_DeviceName" xml:space="preserve">
+    <value>Имя устройства</value>
+  </data>
+  <data name="Editor_AcceptRoutes" xml:space="preserve">
+    <value>Принимать маршруты от других устройств (subnet routers)</value>
+  </data>
+  <data name="Tailscale_LoginNeeded" xml:space="preserve">
+    <value>Tailscale ждёт входа</value>
+  </data>
+  <data name="Tailscale_Login" xml:space="preserve">
+    <value>Войти в Tailscale</value>
+  </data>
+  <data name="Tailscale_LinkCopied" xml:space="preserve">
+    <value>Браузер не открылся: ссылка для входа в Tailscale скопирована в буфер</value>
+  </data>
   <data name="Editor_NeedHost" xml:space="preserve">
     <value>Укажите адрес сервера</value>
   </data>

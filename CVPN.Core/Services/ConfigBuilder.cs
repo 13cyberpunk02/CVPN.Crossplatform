@@ -78,13 +78,28 @@ public static class ConfigBuilder
         var route = BuildRoute(rulesList, routing, settings, ruleSets, seenSets);
 
         var outbounds = new JsonArray();
+        var endpoints = new JsonArray();
 
         foreach (var server in servers)
         {
+            // Tailscale в sing-box - эндпоинт, а не outbound, но по тегу его можно
+            // ставить в селектор и urltest наравне с обычными серверами
+            if (server.IsTailscale)
+            {
+                endpoints.AddNode(BuildTailscale(server, tags[server]));
+                continue;
+            }
+
             var outbound = BuildOutbound(server);
             outbound["tag"] = tags[server];
             outbounds.AddNode(outbound);
         }
+
+        // Устройства tailnet доступны всегда, какой бы сервер ни был выбран: их адреса
+        // и имена *.ts.net идут в Tailscale, а не в общий селектор. Если узлов
+        // несколько - через выбранный, иначе через первый
+        var tailnet = active.IsTailscale ? active : servers.FirstOrDefault(s => s.IsTailscale);
+        if (tailnet is not null) RouteTailnet(route, dns, tags[tailnet]);
 
         var members = new JsonArray();
         var hasAuto = servers.Count > 1;
@@ -154,9 +169,100 @@ public static class ConfigBuilder
             }
         };
 
+        if (endpoints.Count > 0) root["endpoints"] = endpoints;
+
         if (OperatingSystem.IsAndroid()) AdaptForAndroid(root, AndroidSystemDns);
 
         return root.ToJsonString(Pretty);
+    }
+
+    // ===================== Tailscale =====================
+
+    /// <summary>Адреса узлов tailnet: CGNAT-диапазон и ULA-префикс Tailscale.</summary>
+    public static readonly string[] TailnetCidrs = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"];
+
+    /// <summary>Имена MagicDNS. У Headscale домен свой - тогда устройства доступны по адресам.</summary>
+    public const string TailnetDomain = "ts.net";
+
+    public const string TailnetDnsTag = "dns-tailnet";
+
+    /// <summary>
+    /// Каталог состояния узла: ключи и вход. Свой на каждый профиль - иначе два
+    /// профиля делили бы одно устройство. Имя - StateId, а не имя профиля:
+    /// переименование не должно означать новый вход.
+    /// </summary>
+    public static string TailscaleStateDir(ServerProfile p) =>
+        Path.Combine(AppPaths.TailscaleDir, string.IsNullOrWhiteSpace(p.StateId) ? SafeName(p.Name) : p.StateId);
+
+    private static JsonObject BuildTailscale(ServerProfile p, string tag)
+    {
+        var state = TailscaleStateDir(p);
+
+        var endpoint = new JsonObject
+        {
+            ["type"] = "tailscale",
+            ["tag"] = tag,
+            ["state_directory"] = state,
+            // Иначе ядро создаст папку Taildrop в своём рабочем каталоге
+            ["taildrop_directory"] = Path.Combine(state, "taildrop"),
+            ["accept_routes"] = p.AcceptRoutes,
+            ["domain_resolver"] = DomainResolver()
+        };
+
+        if (!string.IsNullOrWhiteSpace(p.AuthKey)) endpoint["auth_key"] = p.AuthKey.Trim();
+        if (!string.IsNullOrWhiteSpace(p.ControlUrl)) endpoint["control_url"] = p.ControlUrl.Trim();
+        if (!string.IsNullOrWhiteSpace(p.ExitNode)) endpoint["exit_node"] = p.ExitNode.Trim();
+        if (!string.IsNullOrWhiteSpace(p.DeviceName)) endpoint["hostname"] = p.DeviceName.Trim();
+
+        return endpoint;
+    }
+
+    private static void RouteTailnet(JsonObject route, JsonObject dns, string tag)
+    {
+        // Сразу после перехвата DNS: до «частные адреса - напрямую», куда мог бы
+        // попасть CGNAT-диапазон, и до правил пользователя
+        if (route["rules"] is JsonArray rules)
+        {
+            var at = Math.Min(2, rules.Count);
+            rules.Insert(at, new JsonObject
+            {
+                ["domain_suffix"] = new JsonArray(TailnetDomain),
+                ["outbound"] = tag
+            });
+            rules.Insert(at, new JsonObject
+            {
+                ["ip_cidr"] = new JsonArray(TailnetCidrs.Select(x => (JsonNode)x).ToArray()),
+                ["outbound"] = tag
+            });
+        }
+
+        // MagicDNS спрашиваем у самого узла; остальные имена он не знает - только *.ts.net
+        if (dns["servers"] is JsonArray servers)
+        {
+            servers.AddNode(new JsonObject
+            {
+                ["type"] = "tailscale",
+                ["tag"] = TailnetDnsTag,
+                ["endpoint"] = tag
+            });
+        }
+
+        if (dns["rules"] is JsonArray dnsRules)
+        {
+            dnsRules.Insert(0, new JsonObject
+            {
+                ["domain_suffix"] = new JsonArray(TailnetDomain),
+                ["server"] = TailnetDnsTag
+            });
+        }
+    }
+
+    /// <summary>Имя каталога из произвольного имени профиля: без разделителей и запрещённых символов.</summary>
+    private static string SafeName(string name)
+    {
+        var invalid = Path.GetInvalidFileNameChars().Concat(['/', '\\', ':']).ToHashSet();
+        var safe = new string(name.Select(c => invalid.Contains(c) || char.IsWhiteSpace(c) ? '-' : c).ToArray()).Trim('-', '.');
+        return safe.Length > 0 ? safe : "tailscale";
     }
 
     /// <summary>

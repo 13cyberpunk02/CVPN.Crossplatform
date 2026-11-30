@@ -46,6 +46,45 @@ public class ConfigSanitizerTests : IDisposable
     }
 
     /// <summary>Произвольный путь кэша - это запись файла от имени SYSTEM.</summary>
+    /// <summary>
+    /// Каталоги Tailscale - тот же способ, что и путь кэша: ядро под SYSTEM создаёт
+    /// их и пишет туда ключи и принятые через Taildrop файлы.
+    /// </summary>
+    [Fact]
+    public void Каталоги_Tailscale_переписываются_на_служебные()
+    {
+        const string json = """
+                            { "endpoints": [ { "type": "tailscale", "tag": "Home/../../exit",
+                              "state_directory": "C:\\Windows\\System32\\evil",
+                              "taildrop_directory": "/etc/cron.d",
+                              "ssh_server": { "enabled": true },
+                              "system_interface": true, "system_interface_name": "eth9" } ] }
+                            """;
+
+        var endpoint = Sanitize(json).GetProperty("endpoints").EnumerateArray().Single();
+        var state = endpoint.Str("state_directory")!;
+
+        Assert.Equal(Path.Combine(_dataDir, "tailscale"), Path.GetDirectoryName(state));
+        Assert.DoesNotContain("..", state);
+        Assert.Equal(Path.Combine(state, "taildrop"), endpoint.Str("taildrop_directory"));
+        // SSH-сервер от имени SYSTEM и настоящий сетевой интерфейс клиенту не нужны
+        Assert.False(endpoint.TryGetProperty("ssh_server", out _));
+        Assert.False(endpoint.TryGetProperty("system_interface", out _));
+        Assert.False(endpoint.TryGetProperty("system_interface_name", out _));
+    }
+
+    [Fact]
+    public void Разные_узлы_Tailscale_не_делят_каталог()
+    {
+        const string json = """
+                            { "endpoints": [ { "type": "tailscale", "tag": "Home" }, { "type": "tailscale", "tag": "Work" } ] }
+                            """;
+
+        var dirs = Sanitize(json).GetProperty("endpoints").EnumerateArray().Select(e => e.Str("state_directory")!).ToList();
+
+        Assert.Equal(2, dirs.Distinct().Count());
+    }
+
     [Fact]
     public void Путь_кэша_переписывается_на_служебный()
     {

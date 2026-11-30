@@ -138,6 +138,9 @@ public sealed class TunnelSession : ObservableObject
             return;
         }
 
+        // Ссылка прошлой сессии устарела: если вход снова нужен, ядро напишет новую
+        LoginUrl = null;
+
         // Остатки прошлой попытки (ядро упало, а объект ещё жив) - снимаем до нового запуска
         if (_backend is not null) await TeardownAsync();
 
@@ -270,6 +273,7 @@ public sealed class TunnelSession : ObservableObject
     /// <summary>Отключение пользователем: туннель снимается, система возвращается как была.</summary>
     public async Task DisconnectAsync()
     {
+        LoginUrl = null;
         _adapterRetryUsed = false;
         _adapterErrorSeen = false;
 
@@ -602,7 +606,37 @@ public sealed class TunnelSession : ObservableObject
     {
         if (IsStaleAdapterError(line)) _adapterErrorSeen = true;
         Log(line);
+
+        if (FindLoginUrl(line) is { } url && url != LoginUrl)
+        {
+            LoginUrl = url;
+            _host.Notify(Loc.T("Tailscale_LoginNeeded"));
+        }
     });
+
+    private string? _loginUrl;
+
+    /// <summary>
+    /// Ссылка для входа в Tailscale, если узел ждёт авторизации. Ядро пишет её в журнал:
+    /// «Waiting for authentication: https://login.tailscale.com/a/…».
+    /// </summary>
+    public string? LoginUrl
+    {
+        get => _loginUrl;
+        private set => Set(ref _loginUrl, value);
+    }
+
+    /// <summary>Ссылку открыли - кнопка больше не нужна. Новую ядро напишет само, если вход не завершён.</summary>
+    public void ForgetLoginUrl() => LoginUrl = null;
+
+    private static readonly System.Text.RegularExpressions.Regex LoginUrlPattern =
+        new(@"Waiting for authentication: (https?://\S+)", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    internal static string? FindLoginUrl(string line)
+    {
+        var match = LoginUrlPattern.Match(line);
+        return match.Success ? match.Groups[1].Value : null;
+    }
 
     private void OnCoreExited(CoreExit exit) => Dispatch(async () =>
     {

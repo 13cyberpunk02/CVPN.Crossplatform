@@ -66,6 +66,7 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
         OpenConfig = new AsyncRelayCommand(() => ShowGeneratedConfigAsync(), () => Platform.Launcher.CanOpenFiles);
         MeasureDelay = new AsyncRelayCommand(Tunnel.MeasureAsync, () => IsConnected);
         CheckConfig = new AsyncRelayCommand(() => CheckAsync());
+        OpenTailscaleLogin = new AsyncRelayCommand(OpenTailscaleLoginAsync, () => NeedsTailscaleLogin);
 
         // Система могла разойтись с настройкой, если приложение перенесли
         if (platform.AutoStart.IsSupported)
@@ -162,6 +163,29 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
     public ICommand MeasureDelay { get; }
     public ICommand CheckConfig { get; }
 
+    /// <summary>Узел Tailscale ждёт входа - на главной странице кнопка «Войти в Tailscale».</summary>
+    public bool NeedsTailscaleLogin => Tunnel.LoginUrl is not null;
+
+    public ICommand OpenTailscaleLogin { get; }
+
+    /// <summary>
+    /// Открыть страницу входа в браузере. Не вышло (нет браузера, Android без
+    /// обработчика) - ссылка копируется в буфер, её можно открыть на другом устройстве.
+    /// </summary>
+    private async Task OpenTailscaleLoginAsync()
+    {
+        if (Tunnel.LoginUrl is not { } url) return;
+
+        if (await Platform.Launcher.OpenUrlAsync(url))
+        {
+            Tunnel.ForgetLoginUrl();
+            return;
+        }
+
+        await Platform.Clipboard.SetTextAsync(url);
+        Notify(Loc.T("Tailscale_LinkCopied"));
+    }
+
     // ===================== состояние туннеля =====================
 
     public TunnelState State => Tunnel.State;
@@ -205,6 +229,10 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
 
             case nameof(TunnelSession.ActiveTun):
                 RaiseMode();
+                break;
+
+            case nameof(TunnelSession.LoginUrl):
+                Raise(nameof(NeedsTailscaleLogin));
                 break;
         }
     }
@@ -446,9 +474,10 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
         try
         {
             var service = new SingBoxService(Settings.CorePath);
-            // «sing-box version 1.14.3» не помещается в боковое меню - слово version лишнее
-            var version = await service.GetVersionAsync();
-            SetCore(version.Replace("sing-box version ", "sing-box ", StringComparison.Ordinal), problem: false);
+            var info = await service.GetInfoAsync();
+            Core = info;
+            // «sing-box version 1.14.6» не помещается в боковое меню - слово version лишнее
+            SetCore(info.Version.Replace("sing-box version ", "sing-box ", StringComparison.Ordinal), problem: false);
         }
         catch
         {
@@ -462,6 +491,13 @@ public sealed class MainViewModel : ObservableObject, ITunnelHost
         CoreProblem = problem;
         Raise(nameof(CoreProblem));
     }
+
+    /// <summary>Версия и возможности ядра: по ним редактор показывает только то, что ядро умеет.</summary>
+    public CoreInfo Core { get; private set; } = CoreInfo.Unknown;
+
+    /// <summary>Протоколы, которые можно выбрать в редакторе профиля.</summary>
+    public IReadOnlyList<ProtocolKind> AvailableProtocols =>
+        [.. Enum.GetValues<ProtocolKind>().Where(Core.Supports)];
 
     /// <summary>Открывает сгенерированный config.json - удобно сверить с рабочим вручную.</summary>
     private async Task ShowGeneratedConfigAsync()

@@ -254,6 +254,45 @@ Continue running? Choosing no will close the application.</value>
   <data name="Editor_NeedCredentials" xml:space="preserve">
     <value>NaiveProxy requires a username and a password</value>
   </data>
+  <data name="Editor_BadControlUrl" xml:space="preserve">
+    <value>The control server address must start with https:// or http://</value>
+  </data>
+  <data name="Editor_TailscaleHint" xml:space="preserve">
+    <value>This device joins your tailnet. Its devices are reachable alongside the VPN, and with an exit node the internet goes through it as well.</value>
+  </data>
+  <data name="Editor_AuthKey" xml:space="preserve">
+    <value>Auth key</value>
+  </data>
+  <data name="Editor_AuthKeyHint" xml:space="preserve">
+    <value>Optional: without a key the app shows a sign-in link on the first connection.</value>
+  </data>
+  <data name="Editor_ExitNode" xml:space="preserve">
+    <value>Exit node</value>
+  </data>
+  <data name="Editor_ExitNodeHint" xml:space="preserve">
+    <value>Name or address of the tailnet device the internet goes through. Empty - tailnet only.</value>
+  </data>
+  <data name="Editor_ControlUrl" xml:space="preserve">
+    <value>Control server</value>
+  </data>
+  <data name="Editor_ControlUrlHint" xml:space="preserve">
+    <value>Empty - Tailscale servers. For your own Headscale enter its address.</value>
+  </data>
+  <data name="Editor_DeviceName" xml:space="preserve">
+    <value>Device name</value>
+  </data>
+  <data name="Editor_AcceptRoutes" xml:space="preserve">
+    <value>Accept routes from other devices (subnet routers)</value>
+  </data>
+  <data name="Tailscale_LoginNeeded" xml:space="preserve">
+    <value>Tailscale is waiting for sign-in</value>
+  </data>
+  <data name="Tailscale_Login" xml:space="preserve">
+    <value>Sign in to Tailscale</value>
+  </data>
+  <data name="Tailscale_LinkCopied" xml:space="preserve">
+    <value>Could not open the browser: the Tailscale sign-in link is copied to the clipboard</value>
+  </data>
   <data name="Editor_NeedHost" xml:space="preserve">
     <value>Enter the server address</value>
   </data>

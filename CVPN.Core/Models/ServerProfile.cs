@@ -68,8 +68,40 @@ public sealed class ServerProfile : ObservableObject
     /// </summary>
     public string Subscription { get; set; } = "";
 
+    // ===================== Tailscale =====================
+
+    /// <summary>
+    /// Ключ авторизации Tailscale (tskey-auth-…). Необязателен: без него ядро
+    /// пишет в журнал ссылку для входа. Секрет - хранится зашифрованным.
+    /// </summary>
+    [JsonConverter(typeof(ProtectedStringConverter))]
+    public string AuthKey { get; set; } = "";
+
+    /// <summary>Сервер координации. Пусто - серверы Tailscale; адрес своего Headscale - сюда.</summary>
+    public string ControlUrl { get; set; } = "";
+
+    /// <summary>Exit node: имя или адрес узла tailnet, через который идёт интернет. Пусто - только tailnet.</summary>
+    public string ExitNode { get; set; } = "";
+
+    /// <summary>Принимать маршруты, которые объявляют другие узлы (subnet routers).</summary>
+    public bool AcceptRoutes { get; set; }
+
+    /// <summary>Имя этого устройства в tailnet. Пусто - имя компьютера.</summary>
+    public string DeviceName { get; set; } = "";
+
+    /// <summary>
+    /// Каталог состояния узла (ключи, вход). Своё имя, а не имя профиля: иначе
+    /// переименование профиля означало бы новый вход и новое устройство в tailnet.
+    /// </summary>
+    public string StateId { get; set; } = "";
+
     [JsonIgnore]
-    public string Endpoint => $"{Host}:{Port}";
+    public bool IsTailscale => Protocol == ProtocolKind.Tailscale;
+
+    [JsonIgnore]
+    public string Endpoint => IsTailscale
+        ? string.IsNullOrWhiteSpace(ExitNode) ? "tailnet" : $"exit node · {ExitNode}"
+        : $"{Host}:{Port}";
 
     private string _countryCode = "";
 
@@ -148,6 +180,7 @@ public sealed class ServerProfile : ObservableObject
         ProtocolKind.VlessXhttp => "vless · xhttp",
         ProtocolKind.AnyTls => "anytls",
         ProtocolKind.Naive => "naive",
+        ProtocolKind.Tailscale => "tailscale",
         _ => "-"
     };
 

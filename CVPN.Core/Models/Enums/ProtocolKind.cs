@@ -6,5 +6,12 @@ public enum ProtocolKind
     VlessWs,
     VlessXhttp,
     AnyTls,
-    Naive
+    Naive,
+
+    /// <summary>
+    /// Узел Tailscale: выход в интернет через свой exit node и доступ к устройствам
+    /// tailnet. В sing-box это эндпоинт, а не outbound. Значение в конце: числа
+    /// остальных протоколов не меняются.
+    /// </summary>
+    Tailscale
 }

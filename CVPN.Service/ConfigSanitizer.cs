@@ -23,6 +23,7 @@ public static class ConfigSanitizer
         ForceCacheFile(root, dataDir);
         RestrictRuleSets(root, dataDir);
         RestrictClashApi(root);
+        RestrictEndpoints(root, dataDir);
         RemoveFilePaths(root);
 
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
@@ -62,6 +63,44 @@ public static class ConfigSanitizer
         }
 
         log.Remove("output");
+    }
+
+    /// <summary>
+    /// Эндпоинты Tailscale: ядро создаёт каталоги состояния и Taildrop и пишет туда
+    /// ключи и принятые файлы - путь от клиента не принимается, как и у кэша.
+    /// Имя каталога - из тега, но только безопасные символы: «..» и разделители
+    /// вывели бы за пределы каталога службы. SSH-сервер и системный интерфейс
+    /// от имени службы клиенту не нужны - их убираем.
+    /// </summary>
+    private static void RestrictEndpoints(JsonObject root, string dataDir)
+    {
+        if (root["endpoints"] is not JsonArray endpoints) return;
+
+        var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var endpoint in endpoints.OfType<JsonObject>())
+        {
+            if (endpoint["type"]?.GetValue<string>() != "tailscale") continue;
+
+            var name = SafeDirectoryName(endpoint["tag"]?.GetValue<string>() ?? "");
+            var unique = name;
+            for (var n = 2; !used.Add(unique); n++) unique = $"{name}-{n}";
+
+            var state = Path.Combine(dataDir, "tailscale", unique);
+            endpoint["state_directory"] = state;
+            endpoint["taildrop_directory"] = Path.Combine(state, "taildrop");
+
+            endpoint.Remove("ssh_server");
+            endpoint.Remove("system_interface");
+            endpoint.Remove("system_interface_name");
+            endpoint.Remove("system_interface_mtu");
+        }
+    }
+
+    private static string SafeDirectoryName(string tag)
+    {
+        var safe = new string(tag.Select(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' ? c : '-').ToArray()).Trim('-');
+        return safe.Length > 0 ? safe : "tailscale";
     }
 
     private static void ForceCacheFile(JsonObject root, string dataDir)

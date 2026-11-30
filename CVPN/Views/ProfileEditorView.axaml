@@ -24,11 +24,11 @@
         <ComboBox ItemsSource="{Binding ProtocolOptions}" SelectedIndex="{Binding ProtocolIndex}" />
 
         <Grid ColumnDefinitions="*,100,76" Margin="0,0,0,0">
-            <StackPanel Grid.Column="0" Margin="0,0,10,0">
+            <StackPanel Grid.Column="0" Margin="0,0,10,0" IsVisible="{Binding ShowServer}">
                 <TextBlock Classes="label" Text="{loc:T Editor_Host}" />
                 <TextBox Text="{Binding Draft.Host}" PlaceholderText="nl-01.example.net" />
             </StackPanel>
-            <StackPanel Grid.Column="1" Margin="0,0,10,0">
+            <StackPanel Grid.Column="1" Margin="0,0,10,0" IsVisible="{Binding ShowServer}">
                 <TextBlock Classes="label" Text="{loc:T Editor_Port}" />
                 <TextBox Text="{Binding Draft.Port}" PlaceholderText="443" />
             </StackPanel>
@@ -38,8 +38,32 @@
             </StackPanel>
         </Grid>
 
-        <TextBlock Classes="label" Text="{loc:T Editor_Sni}" />
-        <TextBox Text="{Binding Draft.Sni}" PlaceholderText="www.google.com" />
+        <StackPanel IsVisible="{Binding ShowServer}">
+            <TextBlock Classes="label" Text="{loc:T Editor_Sni}" />
+            <TextBox Text="{Binding Draft.Sni}" PlaceholderText="www.google.com" />
+        </StackPanel>
+
+        <!-- ===== Tailscale ===== -->
+        <StackPanel IsVisible="{Binding ShowTailscale}">
+            <TextBlock Classes="caption" Text="{loc:T Editor_TailscaleHint}" Margin="0,10,0,0" TextWrapping="Wrap" />
+
+            <TextBlock Classes="label" Text="{loc:T Editor_AuthKey}" />
+            <TextBox Text="{Binding Draft.AuthKey}" PlaceholderText="tskey-auth-…" PasswordChar="•" />
+            <TextBlock Classes="caption" Text="{loc:T Editor_AuthKeyHint}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+            <TextBlock Classes="label" Text="{loc:T Editor_ExitNode}" />
+            <TextBox Text="{Binding Draft.ExitNode}" PlaceholderText="home-server" />
+            <TextBlock Classes="caption" Text="{loc:T Editor_ExitNodeHint}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+            <TextBlock Classes="label" Text="{loc:T Editor_ControlUrl}" />
+            <TextBox Text="{Binding Draft.ControlUrl}" PlaceholderText="https://headscale.example.net" />
+            <TextBlock Classes="caption" Text="{loc:T Editor_ControlUrlHint}" Margin="0,6,0,0" TextWrapping="Wrap" />
+
+            <TextBlock Classes="label" Text="{loc:T Editor_DeviceName}" />
+            <TextBox Text="{Binding Draft.DeviceName}" PlaceholderText="cvpn-laptop" />
+
+            <CheckBox IsChecked="{Binding Draft.AcceptRoutes}" Content="{loc:T Editor_AcceptRoutes}" Margin="0,14,0,0" />
+        </StackPanel>
 
         <!-- ===== отпечаток TLS ===== -->
         <StackPanel IsVisible="{Binding ShowFingerprint}">

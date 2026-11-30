@@ -37,6 +37,9 @@ public static class AppPaths
     /// <summary>Сюда копируются локальные .srs, чтобы профиль не зависел от исходного пути.</summary>
     public static string RulesDir => Path.Combine(DataDir, "rules");
 
+    /// <summary>Состояние узлов Tailscale: у каждого профиля свой подкаталог.</summary>
+    public static string TailscaleDir => Path.Combine(DataDir, "tailscale");
+
     /// <summary>
     /// Ядро sing-box. На Android бинарник упакован как libsingbox.so - иначе
     /// установщик не распакует его в каталог, из которого разрешён запуск.

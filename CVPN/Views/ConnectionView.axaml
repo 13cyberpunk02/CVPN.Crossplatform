@@ -135,7 +135,8 @@
         <Grid Classes="page" RowDefinitions="Auto,*,Auto,Auto,Auto,Auto,Auto">
 
             <!-- Сервер выбирается прямо здесь; состояние уже показано в шапке окна и кругом -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <StackPanel Grid.Row="0">
+            <Grid ColumnDefinitions="*,Auto">
                 <ComboBox Classes="server" Margin="0,0,12,0"
                           ItemsSource="{Binding Profiles}" SelectedItem="{Binding ChosenServer}"
                           ToolTip.Tip="{loc:T Connection_ChooseServer}">
@@ -161,6 +162,16 @@
                     </StackPanel>
                 </StackPanel>
             </Grid>
+
+            <!-- Узел Tailscale ждёт входа: ссылку ядро пишет в журнал, здесь она - кнопкой -->
+            <Border Classes="card" Margin="0,12,0,0" Padding="14,10" IsVisible="{Binding NeedsTailscaleLogin}">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{loc:T Tailscale_LoginNeeded}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <Button Grid.Column="1" Classes="primary small" Margin="12,0,0,0"
+                            Content="{loc:T Tailscale_Login}" Command="{Binding OpenTailscaleLogin}" />
+                </Grid>
+            </Border>
+            </StackPanel>
 
             <c:ConnectDial Grid.Row="1" Margin="0,16" HorizontalAlignment="Center" VerticalAlignment="Center" />
 

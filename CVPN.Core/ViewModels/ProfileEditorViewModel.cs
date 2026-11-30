@@ -17,35 +17,50 @@ public sealed class ProfileEditorViewModel : ObservableObject
     private static readonly string[] Modes = ["auto", "packet-up", "stream-up", "stream-one"];
     private static readonly string[] Fingerprints = ["", .. TlsFingerprint.Known];
 
+    private static readonly Dictionary<ProtocolKind, string> Labels = new()
+    {
+        [ProtocolKind.VlessReality] = "VLESS · Reality",
+        [ProtocolKind.VlessWs] = "VLESS · WebSocket + TLS",
+        [ProtocolKind.VlessXhttp] = "VLESS · XHTTP",
+        [ProtocolKind.AnyTls] = "AnyTLS",
+        [ProtocolKind.Naive] = "NaiveProxy",
+        [ProtocolKind.Tailscale] = "Tailscale"
+    };
+
+    private readonly IReadOnlyList<ProtocolKind> _kinds;
     private string _error = "";
 
-    public ProfileEditorViewModel(ServerProfile? existing)
+    /// <param name="protocols">
+    /// Что умеет ядро. Урезанное ядро Android собрано без Tailscale - такой пункт не
+    /// показываем. Протокол редактируемого профиля остаётся в списке в любом случае.
+    /// </param>
+    public ProfileEditorViewModel(ServerProfile? existing, IReadOnlyList<ProtocolKind>? protocols = null)
     {
         Draft = Clone(existing);
         Header = existing is null ? Loc.T("Editor_New") : Loc.T("Editor_Edit");
+
+        var kinds = (protocols ?? Enum.GetValues<ProtocolKind>()).ToList();
+        if (!kinds.Contains(Draft.Protocol)) kinds.Add(Draft.Protocol);
+        _kinds = kinds;
     }
 
     public ServerProfile Draft { get; }
 
     public string Header { get; }
 
-    // Порядок совпадает с ProtocolKind
-    public IReadOnlyList<string> ProtocolOptions { get; } =
-        ["VLESS · Reality", "VLESS · WebSocket + TLS", "VLESS · XHTTP", "AnyTLS", "NaiveProxy"];
+    public IReadOnlyList<string> ProtocolOptions => [.. _kinds.Select(k => Labels[k])];
 
     public int ProtocolIndex
     {
-        get => (int)Draft.Protocol;
+        get => Math.Max(0, ((List<ProtocolKind>)_kinds).IndexOf(Draft.Protocol));
         set
         {
-            if (value < 0 || value == (int)Draft.Protocol) return;
+            if (value < 0 || value >= _kinds.Count || _kinds[value] == Draft.Protocol) return;
 
             var fingerprint = FingerprintIndex;
-            Draft.Protocol = (ProtocolKind)value;
-
+            Draft.Protocol = _kinds[value];
             Raise();
             RaiseGroups();
-
             // Подпись первого пункта отпечатка зависит от протокола
             Raise(nameof(FingerprintOptions));
             FingerprintIndex = fingerprint;
@@ -87,6 +102,9 @@ public sealed class ProfileEditorViewModel : ObservableObject
 
     private ProtocolKind Kind => Draft.Protocol;
 
+    /// <summary>Адрес, порт и SNI: у Tailscale их нет - узел находит сервер координации.</summary>
+    public bool ShowServer => Kind is not ProtocolKind.Tailscale;
+
     public bool ShowVless => Kind is ProtocolKind.VlessReality or ProtocolKind.VlessWs or ProtocolKind.VlessXhttp;
 
     /// <summary>
@@ -96,15 +114,17 @@ public sealed class ProfileEditorViewModel : ObservableObject
     public bool ShowReality => Kind is ProtocolKind.VlessReality or ProtocolKind.VlessXhttp;
 
     /// <summary>Naive идёт через Cronet: отпечаток там задаёт сам Chromium, uTLS не применяется.</summary>
-    public bool ShowFingerprint => Kind is not ProtocolKind.Naive;
+    public bool ShowFingerprint => Kind is not (ProtocolKind.Naive or ProtocolKind.Tailscale);
 
     public bool ShowWs => Kind is ProtocolKind.VlessWs;
     public bool ShowXhttp => Kind is ProtocolKind.VlessXhttp;
     public bool ShowUser => Kind is ProtocolKind.Naive;
     public bool ShowPassword => Kind is ProtocolKind.AnyTls or ProtocolKind.Naive;
+    public bool ShowTailscale => Kind is ProtocolKind.Tailscale;
 
     private void RaiseGroups()
     {
+        Raise(nameof(ShowServer));
         Raise(nameof(ShowVless));
         Raise(nameof(ShowReality));
         Raise(nameof(ShowFingerprint));
@@ -112,6 +132,7 @@ public sealed class ProfileEditorViewModel : ObservableObject
         Raise(nameof(ShowXhttp));
         Raise(nameof(ShowUser));
         Raise(nameof(ShowPassword));
+        Raise(nameof(ShowTailscale));
     }
 
     // ===================== сохранение =====================
@@ -137,8 +158,20 @@ public sealed class ProfileEditorViewModel : ObservableObject
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(Draft.Sni)) Draft.Sni = Draft.Host;
-        if (string.IsNullOrWhiteSpace(Draft.Name)) Draft.Name = Draft.Host;
+        if (Kind is ProtocolKind.Tailscale)
+        {
+            if (string.IsNullOrWhiteSpace(Draft.Name))
+                Draft.Name = string.IsNullOrWhiteSpace(Draft.ExitNode) ? "Tailscale" : $"Tailscale · {Draft.ExitNode.Trim()}";
+
+            // Каталог состояния узла заводится один раз и дальше не меняется:
+            // переименование профиля не должно означать новый вход
+            if (string.IsNullOrWhiteSpace(Draft.StateId)) Draft.StateId = Guid.NewGuid().ToString("N");
+        }
+        else
+        {
+            if (string.IsNullOrWhiteSpace(Draft.Sni)) Draft.Sni = Draft.Host;
+            if (string.IsNullOrWhiteSpace(Draft.Name)) Draft.Name = Draft.Host;
+        }
 
         Error = "";
         return true;
@@ -147,6 +180,17 @@ public sealed class ProfileEditorViewModel : ObservableObject
     private bool Validate(out string error)
     {
         error = "";
+
+        if (Kind is ProtocolKind.Tailscale)
+        {
+            // Ключ необязателен: без него ядро даст ссылку для входа
+            if (!string.IsNullOrWhiteSpace(Draft.ControlUrl)
+                && !(Uri.TryCreate(Draft.ControlUrl.Trim(), UriKind.Absolute, out var url)
+                     && url.Scheme is "https" or "http"))
+                error = Loc.T("Editor_BadControlUrl");
+
+            return error.Length == 0;
+        }
 
         if (string.IsNullOrWhiteSpace(Draft.Host))
             error = Loc.T("Editor_NeedHost");
@@ -184,6 +228,12 @@ public sealed class ProfileEditorViewModel : ObservableObject
             Mode = p.Mode,
             Fingerprint = p.Fingerprint,
             Username = p.Username,
-            CountryCode = p.CountryCode
+            CountryCode = p.CountryCode,
+            AuthKey = p.AuthKey,
+            ControlUrl = p.ControlUrl,
+            ExitNode = p.ExitNode,
+            AcceptRoutes = p.AcceptRoutes,
+            DeviceName = p.DeviceName,
+            StateId = p.StateId
         };
 }

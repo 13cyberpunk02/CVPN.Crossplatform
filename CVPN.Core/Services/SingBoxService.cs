@@ -78,14 +78,14 @@ public sealed class SingBoxService(string corePath) : IAsyncDisposable
         return (process.ExitCode, text);
     }
 
-    public async Task<string> GetVersionAsync(CancellationToken ct = default)
+    public async Task<string> GetVersionAsync(CancellationToken ct = default) =>
+        (await GetInfoAsync(ct)).Version;
+
+    /// <summary>Версия и теги сборки: по тегам видно, что умеет ядро (Tailscale есть не везде).</summary>
+    public async Task<CoreInfo> GetInfoAsync(CancellationToken ct = default)
     {
         var (_, output) = await RunAsync(TimeSpan.FromSeconds(5), ct, "version");
-
-        var first = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .FirstOrDefault();
-
-        return first ?? "sing-box";
+        return CoreInfo.Parse(output);
     }
 
     /// <summary>
@@ -210,4 +210,35 @@ public sealed class SingBoxService(string corePath) : IAsyncDisposable
     }
 
     public async ValueTask DisposeAsync() => await StopAsync();
+}
+
+/// <summary>
+/// Что сообщает «sing-box version»: первая строка - версия, строка «Tags:» - с какими
+/// возможностями собрано ядро. Официальные сборки для Windows и Linux идут с
+/// with_tailscale, урезанное ядро для Android - нет.
+/// </summary>
+public sealed record CoreInfo(string Version, IReadOnlySet<string> Tags)
+{
+    public const string TailscaleTag = "with_tailscale";
+
+    /// <summary>Ядро ещё не опрошено или не ответило - возможности неизвестны.</summary>
+    public static CoreInfo Unknown { get; } = new("sing-box", new HashSet<string>());
+
+    public bool TagsKnown => Tags.Count > 0;
+
+    /// <summary>Поддерживает ли ядро протокол. Если теги неизвестны - не прячем: ошибку покажет проверка конфига.</summary>
+    public bool Supports(Models.Enums.ProtocolKind protocol) =>
+        protocol != Models.Enums.ProtocolKind.Tailscale || !TagsKnown || Tags.Contains(TailscaleTag);
+
+    public static CoreInfo Parse(string output)
+    {
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        var tags = lines
+            .Where(l => l.StartsWith("Tags:", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(l => l["Tags:".Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return new CoreInfo(lines.FirstOrDefault() ?? "sing-box", tags);
+    }
 }

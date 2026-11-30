@@ -32,7 +32,7 @@ public interface IDialogService
     Task<bool> ConfirmAsync(string message);
 
     /// <summary>Редактор профиля. null - пользователь отменил.</summary>
-    Task<ServerProfile?> EditProfileAsync(ServerProfile? existing);
+    Task<ServerProfile?> EditProfileAsync(ServerProfile? existing, IReadOnlyList<Models.Enums.ProtocolKind> protocols);
 
     /// <summary>Экспорт: ссылка и QR-код.</summary>
     Task ShowExportAsync(string payload, string title, string subtitle);
