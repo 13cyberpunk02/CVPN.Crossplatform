@@ -351,10 +351,10 @@
                 <!-- Значок страны: картинкой, потому что не каждая ОС рисует флаги-эмодзи -->
                 <Border HorizontalAlignment="Center" CornerRadius="4" Padding="7,2" Margin="0,0,0,7"
                         Background="{DynamicResource SurfaceHover}"
-                        IsVisible="{Binding Active.CountryCode, FallbackValue='', Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                        IsVisible="{Binding Active.CountryCode, FallbackValue=False, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <Image Width="16" Height="11" VerticalAlignment="Center"
-                               Source="{Binding Active.CountryCode, FallbackValue='', Converter={StaticResource Flag}}" />
+                               Source="{Binding Active.CountryCode, FallbackValue={x:Null}, Converter={StaticResource Flag}}" />
                         <TextBlock Classes="mono" Text="{Binding Active.CountryCode, FallbackValue=''}"
                                    FontSize="{StaticResource Size.Caption}" VerticalAlignment="Center" />
                     </StackPanel>
