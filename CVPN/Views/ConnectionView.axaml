@@ -156,7 +156,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                         <Path Classes="icon" Data="{StaticResource Icon.Clock}" Width="13" Height="13"
                               Stroke="{DynamicResource TextMuted}" />
-                        <TextBlock Classes="mono" Text="{Binding Uptime}" VerticalAlignment="Center"
+                        <TextBlock Classes="mono" Text="{Binding Meter.Uptime}" VerticalAlignment="Center"
                                    FontSize="{StaticResource Size.Caption}" />
                     </StackPanel>
                 </StackPanel>
@@ -174,8 +174,8 @@
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Classes="caption" Text="{loc:T Connection_Download}" />
                             <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,1,0,0">
-                                <TextBlock Classes="metric" Text="{Binding Download}" />
-                                <TextBlock Classes="caption" Text="{Binding DownloadUnit}"
+                                <TextBlock Classes="metric" Text="{Binding Meter.Download}" />
+                                <TextBlock Classes="caption" Text="{Binding Meter.DownloadUnit}"
                                            VerticalAlignment="Bottom" Margin="0,0,0,3" />
                             </StackPanel>
                         </StackPanel>
@@ -189,8 +189,8 @@
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Classes="caption" Text="{loc:T Connection_Upload}" />
                             <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,1,0,0">
-                                <TextBlock Classes="metric" Text="{Binding Upload}" />
-                                <TextBlock Classes="caption" Text="{Binding UploadUnit}"
+                                <TextBlock Classes="metric" Text="{Binding Meter.Upload}" />
+                                <TextBlock Classes="caption" Text="{Binding Meter.UploadUnit}"
                                            VerticalAlignment="Bottom" Margin="0,0,0,3" />
                             </StackPanel>
                         </StackPanel>
@@ -238,7 +238,7 @@
                         </StackPanel>
                     </Grid>
                     <Panel Grid.Row="1" Height="150" Margin="0,14,0,0">
-                        <c:TrafficChart History="{Binding Traffic}"
+                        <c:TrafficChart History="{Binding Meter.Traffic}"
                                         DownloadBrush="{DynamicResource Accent}"
                                         UploadBrush="{DynamicResource Upload}"
                                         GridBrush="{DynamicResource Line}"
@@ -246,17 +246,17 @@
                                         FontFamily="{StaticResource Font.Mono}" />
                         <TextBlock Classes="caption" Text="{loc:T Connection_ChartEmpty}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center" Margin="58,0,0,0"
-                                   IsVisible="{Binding !Session.HasData}" />
+                                   IsVisible="{Binding !Meter.Session.HasData}" />
                     </Panel>
                 </Grid>
             </Border>
 
             <!-- Итоги сессии остаются после отключения: их для того и собирали -->
-            <Border Grid.Row="4" Classes="card metric" Margin="0,10,0,0" IsVisible="{Binding Session.HasData}">
+            <Border Grid.Row="4" Classes="card metric" Margin="0,10,0,0" IsVisible="{Binding Meter.Session.HasData}">
                 <StackPanel>
                     <Grid ColumnDefinitions="*,Auto">
                         <TextBlock Classes="label" Text="{loc:T Connection_Session}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Session.Server}"
+                        <TextBlock Grid.Column="1" Classes="caption" Text="{Binding Meter.Session.Server}"
                                    TextTrimming="CharacterEllipsis" Margin="12,0,0,0" />
                     </Grid>
                     <UniformGrid Classes="session" Margin="0,12,0,-8">
@@ -266,7 +266,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Classes="mono" Foreground="{DynamicResource Text}"
-                                           Text="{Binding Session.DurationLabel}" />
+                                           Text="{Binding Meter.Session.DurationLabel}" />
                                 <TextBlock Classes="caption" Text="{loc:T Connection_Duration}" />
                             </StackPanel>
                         </Grid>
@@ -276,7 +276,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Classes="mono" Foreground="{DynamicResource Text}"
-                                           Text="{Binding Session.DownloadLabel}" />
+                                           Text="{Binding Meter.Session.DownloadLabel}" />
                                 <TextBlock Classes="caption" Text="{loc:T Connection_Received}" />
                             </StackPanel>
                         </Grid>
@@ -286,7 +286,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Classes="mono" Foreground="{DynamicResource Text}"
-                                           Text="{Binding Session.UploadLabel}" />
+                                           Text="{Binding Meter.Session.UploadLabel}" />
                                 <TextBlock Classes="caption" Text="{loc:T Connection_Sent}" />
                             </StackPanel>
                         </Grid>
@@ -296,7 +296,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
                                 <TextBlock Classes="mono" Foreground="{DynamicResource Text}"
-                                           Text="{Binding Session.PeakLabel}" />
+                                           Text="{Binding Meter.Session.PeakLabel}" />
                                 <TextBlock Classes="caption" Text="{loc:T Connection_Peak}" />
                             </StackPanel>
                         </Grid>

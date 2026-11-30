@@ -97,7 +97,7 @@ public partial class App
         shell.Settings.Subscriptions.Add(main);
         shell.Settings.Subscriptions.Add(spare);
 
-        shell.Session.Begin(shell.Active?.Name ?? "Demo", DateTimeOffset.Now.AddSeconds(-5077));
+        shell.Meter.Session.Begin(shell.Active?.Name ?? "Demo", DateTimeOffset.Now.AddSeconds(-5077));
         long lastUp = 0, lastDown = 0;
         for (var i = 0; i < 60; i++)
         {
@@ -106,8 +106,8 @@ public partial class App
             var up = (long)((40 + 260 * (1 - wave) + random.Next(0, 90)) * 1024);
             if (i is > 38 and < 44) down *= 2;
 
-            shell.Session.Add(up, down);
-            shell.Traffic.Push(up, down);
+            shell.Meter.Session.Add(up, down);
+            shell.Meter.Traffic.Push(up, down);
             (lastUp, lastDown) = (up, down);
         }
 

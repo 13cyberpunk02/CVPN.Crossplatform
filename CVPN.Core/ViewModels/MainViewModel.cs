@@ -16,7 +16,6 @@ public sealed class MainViewModel : ObservableObject
     private const int MaxLogLines = 500;
 
     private readonly StoredState _state;
-    private readonly IUiTimer _uptimeTimer;
     private ITunnelBackend? _backend;
     private bool? _sessionTun;
     private string? _sessionTitle;
@@ -24,15 +23,9 @@ public sealed class MainViewModel : ObservableObject
     private bool _adapterRetryUsed;
     private RoutingProfile _routing;
     private ClashApiClient? _stats;
-    private DateTime _connectedAt;
 
     private TunnelState _tunnel = TunnelState.Disconnected;
     private ServerProfile? _active;
-    private string _uptime = "00:00:00";
-    private string _download = "0.0";
-    private string _upload = "0.0";
-    private string _downloadUnit = Loc.T("Unit_KBps");
-    private string _uploadUnit = Loc.T("Unit_KBps");
     private string _singBoxVersion = Loc.T("Core_NotFound");
     private string _status = "";
 
@@ -72,11 +65,7 @@ public sealed class MainViewModel : ObservableObject
         MeasureDelay = new AsyncRelayCommand(() => MeasureAsync(), () => IsConnected);
         CheckConfig = new AsyncRelayCommand(() => CheckAsync());
 
-        _uptimeTimer = platform.Ui.CreateTimer(TimeSpan.FromSeconds(1), () =>
-        {
-            Uptime = (DateTime.Now - _connectedAt).ToString(@"hh\:mm\:ss");
-            Session.RaiseElapsed();
-        });
+        Meter = new TrafficMeter(platform.Ui);
 
         // Система могла разойтись с настройкой, если приложение перенесли
         if (platform.AutoStart.IsSupported)
@@ -154,11 +143,8 @@ public sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<LogEntry> Log { get; } = [];
 
-    /// <summary>Итоги текущей сессии: сколько прошло трафика и за какое время.</summary>
-    public SessionStats Session { get; } = new();
-
-    /// <summary>Скорость за последнюю минуту - для графика на главной странице.</summary>
-    public TrafficHistory Traffic { get; } = new();
+    /// <summary>Время, скорость, график и итоги сессии - для главной страницы.</summary>
+    public TrafficMeter Meter { get; }
 
     public AppSettings Settings { get; }
 
@@ -307,36 +293,6 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Ядра нет или оно не отвечает - подключиться не выйдет, это надо видеть сразу.</summary>
     public bool CoreProblem { get; private set; } = true;
 
-    public string Uptime
-    {
-        get => _uptime;
-        private set => Set(ref _uptime, value);
-    }
-
-    public string Download
-    {
-        get => _download;
-        private set => Set(ref _download, value);
-    }
-
-    public string Upload
-    {
-        get => _upload;
-        private set => Set(ref _upload, value);
-    }
-
-    public string DownloadUnit
-    {
-        get => _downloadUnit;
-        private set => Set(ref _downloadUnit, value);
-    }
-
-    public string UploadUnit
-    {
-        get => _uploadUnit;
-        private set => Set(ref _uploadUnit, value);
-    }
-
     public string SingBoxVersion
     {
         get => _singBoxVersion;
@@ -484,10 +440,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         _adapterErrorSeen = false;
-        Session.Begin(Active.Name);
-        Traffic.Clear();
-        _connectedAt = DateTime.Now;
-        _uptimeTimer.Start();
+        Meter.Start(Active.Name);
         State = TunnelState.Connected;
         Status = "";
         Append(Settings.AutoSelectFastest && Profiles.Count > 1
@@ -614,9 +567,7 @@ public sealed class MainViewModel : ObservableObject
     public void ShowDemoConnected(long up, long down)
     {
         State = TunnelState.Connected;
-        Uptime = "01:24:37";
-        (Upload, UploadUnit) = ByteFormat.Rate(up);
-        (Download, DownloadUnit) = ByteFormat.Rate(down);
+        Meter.ShowDemo(up, down);
         if (Active is not null) Active.LatencyMs = 84;
     }
 #endif
@@ -661,13 +612,8 @@ public sealed class MainViewModel : ObservableObject
         _restarts = 0;
 
         Platform.SystemProxy.Restore();
-        _uptimeTimer.Stop();
+        Meter.Reset();
         if (Active is not null) Active.LatencyMs = -1;
-        Uptime = "00:00:00";
-        Download = "0.0";
-        Upload = "0.0";
-        DownloadUnit = Loc.T("Unit_KBps");
-        UploadUnit = Loc.T("Unit_KBps");
 
         await TeardownAsync();
 
@@ -803,7 +749,7 @@ public sealed class MainViewModel : ObservableObject
         if (exit.Graceful) return;
 
         Platform.SystemProxy.Restore();
-        _uptimeTimer.Stop();
+        Meter.Pause();
 
         // Одна автоматическая попытка: Windows освобождает адаптер с задержкой,
         // и повторный запуск через пару секунд обычно проходит
@@ -892,14 +838,7 @@ public sealed class MainViewModel : ObservableObject
         if (e.PropertyName == nameof(RouteRule.Enabled)) Dispatch(() => Raise(nameof(ActiveRuleCount)));
     }
 
-    private void OnTraffic(long up, long down) => Dispatch(() =>
-    {
-        (Upload, UploadUnit) = ByteFormat.Rate(up);
-        (Download, DownloadUnit) = ByteFormat.Rate(down);
-
-        Session.Add(up, down);
-        Traffic.Push(up, down);
-    });
+    private void OnTraffic(long up, long down) => Dispatch(() => Meter.Push(up, down));
 
     public void AddRule(MatchKind match, string value, RouteAction action)
     {
