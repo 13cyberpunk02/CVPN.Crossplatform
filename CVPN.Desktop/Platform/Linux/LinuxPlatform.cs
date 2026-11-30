@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using CVPN.Localization;
 using CVPN.Platform;
+using CVPN.Services;
 
 namespace CVPN.Desktop.Platform.Linux;
 
@@ -57,17 +58,31 @@ public sealed class LinuxTunPrivileges(Func<string> corePath) : ITunPrivileges
     [DllImport("libc")]
     private static extern uint geteuid();
 
+    [DllImport("libc", SetLastError = true)]
+    private static extern nint getxattr(string path, string name, byte[] value, nint size);
+
     public Task<(PrivilegeOutcome Outcome, string Message)> EnsureAsync()
     {
         if (geteuid() == 0) return Task.FromResult((PrivilegeOutcome.Ready, ""));
 
         var path = corePath();
-        var (_, caps) = Tool.Run("getcap", path);
-
-        if (caps.Contains("cap_net_admin", StringComparison.OrdinalIgnoreCase))
-            return Task.FromResult((PrivilegeOutcome.Ready, ""));
+        if (HasNetAdmin(path)) return Task.FromResult((PrivilegeOutcome.Ready, ""));
 
         return Task.FromResult((PrivilegeOutcome.Failed, Loc.T("Linux_TunNeedsCap", path)));
+    }
+
+    /// <summary>
+    /// Capability читается прямо из атрибута файла, без утилиты getcap: на Debian
+    /// она в /usr/sbin, которого нет в PATH пользователя, и запуск по имени не находил
+    /// её - права, выданные через setcap, приложение не видело.
+    /// </summary>
+    private static bool HasNetAdmin(string path)
+    {
+        var buffer = new byte[64];
+        var length = getxattr(path, FileCapabilities.XattrName, buffer, buffer.Length);
+
+        // -1: атрибута нет (capabilities не выдавали) или файла нет
+        return length > 0 && FileCapabilities.Grants(buffer.AsSpan(0, (int)length), FileCapabilities.NetAdmin);
     }
 }
 
