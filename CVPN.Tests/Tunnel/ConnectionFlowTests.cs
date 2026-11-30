@@ -1,0 +1,296 @@
+using CVPN.Models.Enums;
+using CVPN.Services;
+
+namespace CVPN.Tests.Tunnel;
+
+/// <summary>
+/// Подключение, отключение и восстановление после падения ядра - самая
+/// рискованная часть MainViewModel. Ядро, Clash API и система подставные.
+/// </summary>
+// Последовательно с ProfileStoreTests и SecretTests: все трогают AppPaths и Secret
+[Collection("SecretState")]
+public class ConnectionFlowTests
+{
+    // ===================== подключение =====================
+
+    [Fact]
+    public void Connect_starts_core_and_selects_the_active_server() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Connected, t.Vm.State);
+        Assert.Equal(1, t.Backend.Starts);
+        Assert.Equal(AppPaths.GeneratedConfig, t.Backend.ConfigPath);
+        Assert.True(File.Exists(AppPaths.GeneratedConfig));
+
+        var tags = ConfigBuilder.BuildTags([.. t.Vm.Profiles]);
+        Assert.True(t.Api.Started);
+        Assert.Equal(tags[t.Vm.Active!], Assert.Single(t.Api.Selected));
+    });
+
+    [Fact]
+    public void Connect_without_profiles_explains_and_stays_disconnected() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s =>
+        {
+            s.Profiles = [];
+            s.ActiveProfileName = null;
+        });
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Disconnected, t.Vm.State);
+        Assert.Empty(t.Backends.Created);
+        Assert.NotEmpty(t.Vm.Status);
+    });
+
+    [Fact]
+    public void Missing_core_file_fails_without_starting_anything() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        File.Delete(t.CorePath);
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Failing, t.Vm.State);
+        Assert.Empty(t.Backends.Created);
+        Assert.Contains(t.CorePath, t.Vm.Status);
+    });
+
+    [Fact]
+    public void Failed_start_shows_the_reason_and_releases_the_backend() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        t.Backends.Next = () => new FakeBackend { StartResult = (false, "port 9090 is busy") };
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Failing, t.Vm.State);
+        Assert.Equal("port 9090 is busy", t.Vm.Status);
+        Assert.Equal(1, t.Backend.Stops);
+        Assert.Empty(t.Apis);
+    });
+
+    [Fact]
+    public void Second_start_over_a_live_tunnel_is_ignored() => UiThread.Run(async ui =>
+    {
+        // Второй запуск затирал ссылку на первое ядро: процесс оставался без хозяина
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoConnect = true);
+
+        await t.ToggleAsync();
+        await t.Vm.StartupAsync();
+
+        Assert.Single(t.Backends.Created);
+        Assert.Equal(TunnelState.Connected, t.Vm.State);
+        Assert.True(t.LogContains("already connected"));
+    });
+
+    [Fact]
+    public void System_proxy_mode_sets_the_proxy_and_disconnect_restores_it() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s =>
+        {
+            s.Settings.TunEnabled = false;
+            s.Settings.MixedPort = 2080;
+        });
+
+        await t.ToggleAsync();
+        Assert.Equal(2080, t.Proxy.EnabledPort);
+
+        await t.ToggleAsync();
+        Assert.Null(t.Proxy.EnabledPort);
+        Assert.Equal(TunnelState.Disconnected, t.Vm.State);
+    });
+
+    // ===================== отключение =====================
+
+    [Fact]
+    public void Disconnect_stops_core_api_and_kill_switch() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s => s.Settings.KillSwitch = true);
+
+        await t.ToggleAsync();
+        Assert.True(t.KillSwitch.IsActive);
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Disconnected, t.Vm.State);
+        Assert.Equal(1, t.Backend.Stops);
+        Assert.True(t.Api.Stopped);
+        Assert.False(t.KillSwitch.IsActive);
+        Assert.Equal("00:00:00", t.Vm.Meter.Uptime);
+    });
+
+    [Fact]
+    public void Traffic_from_the_core_reaches_the_meter() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        await t.ToggleAsync();
+
+        await t.Api.PushTrafficAsync(up: 1024, down: 3 * 1024 * 1024);
+
+        await TunnelHarness.WaitUntil(() => t.Vm.Meter.Session.HasData, "traffic is counted");
+        Assert.NotEqual("0.0", t.Vm.Meter.Download);
+    });
+
+    // ===================== падение ядра =====================
+
+    [Fact]
+    public void Crash_without_auto_reconnect_shows_failure() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        await t.ToggleAsync();
+
+        await t.Backend.CrashAsync(code: 2);
+
+        await TunnelHarness.WaitUntil(() => t.Vm.State == TunnelState.Failing, "state is Failing");
+        Assert.Single(t.Backends.Created);
+    });
+
+    [Fact]
+    public void Crashed_core_is_restarted_with_auto_reconnect() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+        var first = t.Backend;
+
+        await first.CrashAsync();
+
+        await TunnelHarness.WaitUntil(
+            () => t.Backends.Created.Count == 2 && t.Vm.State == TunnelState.Connected, "core restarted");
+        Assert.Equal(1, first.Stops);
+        Assert.Equal(1, t.Backend.Starts);
+    });
+
+    [Fact]
+    public void Restarts_give_up_after_the_limit() => UiThread.Run(async ui =>
+    {
+        // Ядро падает снова и снова: сдаёмся и показываем ошибку, а не крутимся вечно
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+
+        for (var restart = 1; restart <= Failover.MaxRestarts; restart++)
+        {
+            await t.Backend.CrashAsync();
+            var expected = restart + 1;
+            await TunnelHarness.WaitUntil(
+                () => t.Backends.Created.Count == expected && t.Vm.State == TunnelState.Connected,
+                $"restart {restart}");
+        }
+
+        await t.Backend.CrashAsync();
+
+        await TunnelHarness.WaitUntil(() => t.Vm.State == TunnelState.Failing, "gave up");
+        Assert.Equal(Failover.MaxRestarts + 1, t.Backends.Created.Count);
+    });
+
+    [Fact]
+    public void Disconnect_during_the_restart_pause_cancels_the_restart() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+
+        var pause = new TaskCompletionSource();
+        t.Delay = () => pause.Task;
+
+        await t.Backend.CrashAsync();
+        await TunnelHarness.WaitUntil(() => t.Vm.State == TunnelState.Connecting, "waiting to restart");
+
+        // Пользователь нажал «Отключить», пока шла пауза перед перезапуском
+        await t.ToggleAsync();
+        pause.SetResult();
+        await Task.Delay(50);
+
+        Assert.Equal(TunnelState.Disconnected, t.Vm.State);
+        Assert.Single(t.Backends.Created);
+    });
+
+    [Fact]
+    public void Stale_tun_adapter_is_retried_once() => UiThread.Run(async ui =>
+    {
+        // Windows освобождает адаптер с задержкой: одна автоматическая попытка обычно проходит
+        using var t = new TunnelHarness(ui);
+        await t.ToggleAsync();
+
+        await t.Backend.EmitAsync("FATAL start service: configure tun interface: Cannot create a file");
+        await t.Backend.CrashAsync();
+        await TunnelHarness.WaitUntil(
+            () => t.Backends.Created.Count == 2 && t.Vm.State == TunnelState.Connected, "retried");
+
+        // Та же ошибка снова - второй автоматической попытки нет
+        await t.Backend.EmitAsync("FATAL start service: configure tun interface: Cannot create a file");
+        await t.Backend.CrashAsync();
+        await TunnelHarness.WaitUntil(() => t.Vm.State == TunnelState.Failing, "no second retry");
+        Assert.Equal(2, t.Backends.Created.Count);
+    });
+
+    // ===================== сторож подключения =====================
+
+    [Fact]
+    public void Watchdog_switches_to_a_live_server_after_repeated_failures() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+
+        var tags = ConfigBuilder.BuildTags([.. t.Vm.Profiles]);
+        var spare = t.Vm.Profiles.Single(p => p.Name == "Amsterdam");
+        // Текущий сервер (через селектор proxy) молчит, запасной отвечает
+        t.Api.DelayFor = tag => tag == tags[spare] ? 50 : -1;
+
+        var watchdog = t.Ui.Watchdog ?? throw new InvalidOperationException("watchdog is not running");
+        for (var i = 0; i < Failover.FailuresBeforeSwitch; i++)
+        {
+            watchdog.Tick();
+            await TunnelHarness.WaitUntil(() => t.LogContains($"({i + 1}/{Failover.FailuresBeforeSwitch})")
+                                               || ReferenceEquals(t.Vm.Active, spare), $"check {i + 1}");
+        }
+
+        await TunnelHarness.WaitUntil(() => ReferenceEquals(t.Vm.Active, spare), "switched to the spare");
+        Assert.Equal(tags[spare], t.Api.Selected[^1]);
+        // Сервер сменился через селектор - ядро не перезапускалось
+        Assert.Single(t.Backends.Created);
+    });
+
+    [Fact]
+    public void Watchdog_stays_put_when_no_server_answers() => UiThread.Run(async ui =>
+    {
+        // Не отвечает никто - скорее всего, пропал сам интернет: метаться бессмысленно
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+        var current = t.Vm.Active;
+        t.Api.DelayFor = _ => -1;
+
+        var watchdog = t.Ui.Watchdog!;
+        for (var i = 0; i < Failover.FailuresBeforeSwitch; i++)
+        {
+            watchdog.Tick();
+            await Task.Delay(20);
+        }
+
+        await TunnelHarness.WaitUntil(() => t.LogContains("no server answers"), "gave up looking");
+        Assert.Same(current, t.Vm.Active);
+    });
+
+    [Fact]
+    public void Watchdog_is_off_without_auto_reconnect() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        await t.ToggleAsync();
+
+        Assert.Null(t.Ui.Watchdog);
+    });
+
+    [Fact]
+    public void Watchdog_stops_on_disconnect() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui, s => s.Settings.AutoReconnect = true);
+        await t.ToggleAsync();
+        Assert.NotNull(t.Ui.Watchdog);
+
+        await t.ToggleAsync();
+
+        Assert.Null(t.Ui.Watchdog);
+    });
+}

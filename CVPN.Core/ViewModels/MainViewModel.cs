@@ -22,7 +22,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _adapterErrorSeen;
     private bool _adapterRetryUsed;
     private RoutingProfile _routing;
-    private ClashApiClient? _stats;
+    private IClashApi? _stats;
 
     private TunnelState _tunnel = TunnelState.Disconnected;
     private ServerProfile? _active;
@@ -212,7 +212,16 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>Доступ к Clash API для страниц.</summary>
-    public ClashApiClient? Api => _stats;
+    public IClashApi? Api => _stats;
+
+    /// <summary>
+    /// Как создаётся клиент Clash API по номеру порта. Тесты подменяют его,
+    /// чтобы проверять подключение без настоящего ядра.
+    /// </summary>
+    internal Func<int, IClashApi> ClashApiFactory { get; init; } = port => new ClashApiClient(port);
+
+    /// <summary>Паузы перед повтором и замером. Тесты подменяют их, чтобы не ждать секундами.</summary>
+    internal Func<TimeSpan, Task> Delay { get; init; } = Task.Delay;
 
     /// <summary>Сообщение в строке состояния и в логе - общая точка для страниц.</summary>
     public void Notify(string message)
@@ -417,7 +426,7 @@ public sealed class MainViewModel : ObservableObject
         _sessionTitle = backend.Title;
         RaiseMode();
 
-        _stats = new ClashApiClient(Settings.ClashApiPort);
+        _stats = ClashApiFactory(Settings.ClashApiPort);
         _stats.TrafficReceived += OnTraffic;
         _stats.Start();
         await ApplySelectionAsync();
@@ -447,12 +456,10 @@ public sealed class MainViewModel : ObservableObject
             ? $"[cvpn] auto-selecting the fastest of {Profiles.Count} servers"
             : $"[cvpn] connecting to {Active.Name} ({Active.ProtocolLabel})");
 
-        // Первый замер с задержкой: ядру нужно поднять Clash API и сам туннель
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            await MeasureAsync();
-        });
+        // Первый замер с задержкой: ядру нужно поднять Clash API и сам туннель.
+        // Без Task.Run: ожидание не занимает поток, а продолжение вернётся в поток UI -
+        // туда же, где с моделью работает всё остальное
+        _ = MeasureLaterAsync();
 
         StartWatchdog();
     }
@@ -763,7 +770,7 @@ public sealed class MainViewModel : ObservableObject
             State = TunnelState.Connecting;
 
             await TeardownAsync();
-            await Task.Delay(TimeSpan.FromSeconds(3));
+            await Delay(TimeSpan.FromSeconds(3));
             await ConnectAsync(retry: true);
 
             return;
@@ -780,7 +787,7 @@ public sealed class MainViewModel : ObservableObject
             State = TunnelState.Connecting;
 
             await TeardownAsync();
-            await Task.Delay(Failover.RestartDelay(_restarts));
+            await Delay(Failover.RestartDelay(_restarts));
 
             // Пока ждали, пользователь мог нажать «Отключить»
             if (State != TunnelState.Connecting) return;
@@ -793,6 +800,12 @@ public sealed class MainViewModel : ObservableObject
         Status = exit.Message ?? Loc.T("Core_Exited", exit.Code);
         Append($"[cvpn] core stopped, code {exit.Code}");
     });
+
+    private async Task MeasureLaterAsync()
+    {
+        await Delay(TimeSpan.FromSeconds(2));
+        await MeasureAsync();
+    }
 
     /// <summary>Задержку меряет само ядро через Clash API - свой пинг мимо туннеля бессмыслен.</summary>
     private async Task MeasureAsync()
@@ -959,7 +972,7 @@ public sealed class MainViewModel : ObservableObject
                 return;
             }
 
-            await Task.Delay(300);
+            await Delay(TimeSpan.FromMilliseconds(300));
         }
 
         Append($"[cvpn] could not select {Active.Name} through the Clash API: the core may use a saved choice");

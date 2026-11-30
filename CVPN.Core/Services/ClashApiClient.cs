@@ -7,11 +7,37 @@ using CVPN.Models;
 namespace CVPN.Services;
 
 /// <summary>
+/// Управление запущенным ядром через Clash API: трафик, задержки, селектор
+/// серверов, соединения. Интерфейс нужен, чтобы проверять логику подключения
+/// в тестах без настоящего sing-box.
+/// </summary>
+public interface IClashApi
+{
+    /// <summary>Байты за последнюю секунду: отдача, приём. Приходит из фонового потока.</summary>
+    event Action<long, long>? TrafficReceived;
+
+    void Start();
+
+    Task StopAsync();
+
+    /// <summary>Задержка через outbound в мс; -1, если проверка не прошла.</summary>
+    Task<int> MeasureDelayAsync(string outboundTag = ConfigBuilder.ProxyTag, CancellationToken ct = default);
+
+    Task<bool> SelectAsync(string outboundTag, CancellationToken ct = default);
+
+    Task<string?> GetSelectedAsync(CancellationToken ct = default);
+
+    Task<List<ConnectionInfo>> GetConnectionsAsync(CancellationToken ct = default);
+
+    Task<bool> CloseConnectionAsync(string id, CancellationToken ct = default);
+}
+
+/// <summary>
 /// Подписка на счётчики трафика через Clash API ядра.
 /// Эндпоинт /traffic - веб-сокет, раз в секунду присылающий {"up":N,"down":N}
 /// в байтах за эту секунду.
 /// </summary>
-public sealed class ClashApiClient : IAsyncDisposable
+public sealed class ClashApiClient : IClashApi, IAsyncDisposable
 {
     private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
  
