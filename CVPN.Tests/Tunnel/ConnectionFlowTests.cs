@@ -104,6 +104,28 @@ public class ConnectionFlowTests
         Assert.Equal(TunnelState.Disconnected, t.Vm.State);
     });
 
+    [Fact]
+    public void Window_bindings_hear_about_tunnel_changes() => UiThread.Run(async ui =>
+    {
+        // Разметка смотрит на свойства MainViewModel, а меняются они в TunnelSession:
+        // без пересылки кнопка и статус застыли бы, хотя туннель работает
+        using var t = new TunnelHarness(ui);
+        var raised = new HashSet<string?>();
+        t.Vm.PropertyChanged += (_, e) => raised.Add(e.PropertyName);
+
+        await t.ToggleAsync();
+
+        Assert.Subset(raised, new HashSet<string?>
+        {
+            nameof(t.Vm.State), nameof(t.Vm.IsConnected), nameof(t.Vm.IsConnecting),
+            nameof(t.Vm.StateLabel), nameof(t.Vm.PrimaryActionLabel),
+            nameof(t.Vm.ModeActive), nameof(t.Vm.ModeTitle)
+        });
+        Assert.True(t.Vm.IsConnected);
+        Assert.True(t.Vm.ModeActive);
+        Assert.Equal("TUN", t.Vm.ModeTitle);
+    });
+
     // ===================== отключение =====================
 
     [Fact]
