@@ -96,6 +96,11 @@ jobs:
         shell: pwsh
         run: packaging/android/fetch-natives.ps1 -SingBoxVersion $env:SINGBOX_VERSION -ByeDpiVersion $env:BYEDPI_VERSION
 
+      # Android 15+ на страницах памяти 16 КБ не запустит невыровненный ELF. Сейчас
+      # всё выровнено, но новая версия Go, sing-box или ByeDPI может это сломать
+      - name: Выравнивание под страницы 16 КБ
+        run: perl packaging/android/check-page-size.pl CVPN.Android/natives/arm64-v8a/*.so
+
       # Ключ подписи - из секретов: обновления ставятся поверх только с тем же ключом.
       # Без секретов APK подписывается отладочным ключом - годится лишь для проверки.
       - name: Ключ подписи
