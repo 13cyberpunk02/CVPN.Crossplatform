@@ -69,7 +69,7 @@ public sealed class ConnectionsViewModel : PageViewModel
 
     private async Task RefreshAsync()
     {
-        if (_frozen) return;
+        if (Frozen) return;
 
         if (Shell.Api is null || !Shell.IsConnected)
         {
@@ -81,7 +81,8 @@ public sealed class ConnectionsViewModel : PageViewModel
     }
 
     private IReadOnlyList<ConnectionInfo> _all = [];
-    private bool _frozen;
+    /// <summary>Отладочный снимок: список показан и не обновляется. В релизе всегда false.</summary>
+    private bool Frozen { get; set; }
 
     /// <summary>Поиск по домену, процессу, правилу и выходу. Сводка сверху его не учитывает.</summary>
     public string Filter
@@ -148,7 +149,7 @@ public sealed class ConnectionsViewModel : PageViewModel
     /// <summary>Отладочный снимок экрана: показать готовый список и не опрашивать ядро.</summary>
     public void ShowDemo(IReadOnlyList<ConnectionInfo> items)
     {
-        _frozen = true;
+        Frozen = true;
         Show(items);
     }
 #endif
