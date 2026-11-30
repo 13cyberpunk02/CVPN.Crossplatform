@@ -24,11 +24,10 @@ namespace CVPN.Android;
     Permission = "android.permission.BIND_QUICK_SETTINGS_TILE")]
 [IntentFilter(["android.service.quicksettings.action.QS_TILE"])]
 [MetaData("android.service.quicksettings.TOGGLEABLE_TILE", Value = "true")]
+// Плитки в шторке появились в Android 7 (API 24); на Android 6 класс не используется
+[System.Runtime.Versioning.SupportedOSPlatform("android24.0")]
 public class CvpnTileService : TileService
 {
-    /// <summary>Экстра в Intent главной активности: «подключиться после запуска».</summary>
-    public const string ConnectExtra = "cvpn.connect";
-
     private MainViewModel? _shell;
 
     public override void OnStartListening()
@@ -105,7 +104,7 @@ public class CvpnTileService : TileService
     {
         var intent = new Intent(this, typeof(MainActivity))
             .AddFlags(ActivityFlags.NewTask | ActivityFlags.SingleTop)
-            .PutExtra(ConnectExtra, true);
+            .PutExtra(MainActivity.ConnectExtra, true);
 
         if (OperatingSystem.IsAndroidVersionAtLeast(34))
         {

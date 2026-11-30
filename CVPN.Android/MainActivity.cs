@@ -59,12 +59,15 @@ public class MainActivity : AvaloniaMainActivity
         }
     }
 
+    /// <summary>Экстра в Intent главной активности: «подключиться после запуска». Ставит плитка в шторке.</summary>
+    public const string ConnectExtra = "cvpn.connect";
+
     private static void TakeConnectRequest(Intent? intent)
     {
-        if (intent?.GetBooleanExtra(CvpnTileService.ConnectExtra, false) != true) return;
+        if (intent?.GetBooleanExtra(ConnectExtra, false) != true) return;
 
         _connectRequested = true;
-        intent.RemoveExtra(CvpnTileService.ConnectExtra);
+        intent.RemoveExtra(ConnectExtra);
     }
 
     /// <summary>
@@ -79,6 +82,9 @@ public class MainActivity : AvaloniaMainActivity
         var context = ApplicationContext!;
         shell.PropertyChanged += (_, e) =>
         {
+            // Плиток в шторке до Android 7 нет - обновлять нечего
+            if (!OperatingSystem.IsAndroidVersionAtLeast(24)) return;
+
             if (e.PropertyName is nameof(ViewModels.MainViewModel.State) or nameof(ViewModels.MainViewModel.Active))
                 CvpnTileService.RequestUpdate(context);
         };
