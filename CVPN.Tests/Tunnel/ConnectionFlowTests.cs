@@ -126,6 +126,89 @@ public class ConnectionFlowTests
         Assert.Equal("TUN", t.Vm.ModeTitle);
     });
 
+    // ===================== медленный старт ядра =====================
+
+    [Fact]
+    public void Server_is_selected_even_when_the_core_starts_slowly() => UiThread.Run(async ui =>
+    {
+        // Ядро при старте качает наборы правил через VPN-сервер, и всё это время
+        // Clash API молчит. Раньше выбор сдавался через 3 секунды (10 попыток), и
+        // ядро брало сервер из своего кэша, а не выбранный
+        using var t = new TunnelHarness(ui);
+        t.ConfigureApi = api => api.NotReadyFor = 20;
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Connected, t.Vm.State);
+        var tags = ConfigBuilder.BuildTags([.. t.Vm.Profiles]);
+        Assert.Equal(tags[t.Vm.Active!], Assert.Single(t.Api.Selected));
+        Assert.True(t.LogContains("still starting"));
+        Assert.False(t.LogContains("could not select"));
+    });
+
+    [Fact]
+    public void Selection_gives_up_eventually_but_the_tunnel_stays_up() => UiThread.Run(async ui =>
+    {
+        using var t = new TunnelHarness(ui);
+        t.ConfigureApi = api => api.NotReadyFor = int.MaxValue;
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Connected, t.Vm.State);
+        Assert.True(t.LogContains("could not select"));
+        Assert.Empty(t.Api.Selected);
+    });
+
+    [Fact]
+    public void Disconnect_while_waiting_for_the_core_does_not_bring_the_tunnel_back() => UiThread.Run(async ui =>
+    {
+        // Пока ждали Clash API, пользователь нажал «Отключить». Раньше запуск после
+        // ожидания шёл дальше: включал kill switch и показывал «Подключено» поверх снятого туннеля
+        using var t = new TunnelHarness(ui, s => s.Settings.KillSwitch = true);
+        Task? disconnect = null;
+        t.ConfigureApi = api =>
+        {
+            api.NotReadyFor = int.MaxValue;
+            api.OnSelect = n =>
+            {
+                if (n == 5) disconnect = t.ToggleAsync();
+            };
+        };
+
+        await t.ToggleAsync();
+        await disconnect!;
+
+        Assert.Equal(TunnelState.Disconnected, t.Vm.State);
+        Assert.Equal(0, t.KillSwitch.Enables);
+        Assert.False(t.KillSwitch.IsActive);
+        Assert.Null(t.Vm.Api);
+        Assert.Null(t.Ui.Watchdog);
+        Assert.Equal("00:00:00", t.Vm.Meter.Uptime);
+    });
+
+    [Fact]
+    public void Core_crash_while_waiting_for_the_core_does_not_bring_the_tunnel_back() => UiThread.Run(async ui =>
+    {
+        // Ядро упало, пока качало наборы правил. Без автопереподключения обработчик
+        // только показывает ошибку и туннель не снимает - раньше запуск после ожидания
+        // шёл дальше и затирал «Ошибку» статусом «Подключено»
+        using var t = new TunnelHarness(ui, s => s.Settings.KillSwitch = true);
+        t.ConfigureApi = api =>
+        {
+            api.NotReadyFor = int.MaxValue;
+            api.OnSelect = n =>
+            {
+                if (n == 5) t.Backend.CrashNow();
+            };
+        };
+
+        await t.ToggleAsync();
+
+        Assert.Equal(TunnelState.Failing, t.Vm.State);
+        Assert.Equal(0, t.KillSwitch.Enables);
+        Assert.Null(t.Ui.Watchdog);
+    });
+
     // ===================== отключение =====================
 
     [Fact]

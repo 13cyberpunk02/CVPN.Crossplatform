@@ -221,6 +221,11 @@ public sealed class TunnelSession : ObservableObject
         _api.Start();
         await ApplySelectionAsync();
 
+        // Ожидание ядра бывает долгим. Если за это время пользователь нажал «Отключить»
+        // или ядро упало, дальше не идём: иначе kill switch включился бы, а «Подключено»
+        // затёрло бы «Отключено» или «Ошибка»
+        if (!StillStarting(backend)) return;
+
         if (Settings.KillSwitch && _platform.KillSwitch.IsSupported)
         {
             var problem = await _platform.KillSwitch.EnableAsync(
@@ -235,6 +240,13 @@ public sealed class TunnelSession : ObservableObject
             else
             {
                 Log("[cvpn] kill switch on: traffic outside the tunnel is blocked");
+            }
+
+            // Снимали, пока включался kill switch, - его надо вернуть назад
+            if (!StillStarting(backend))
+            {
+                if (_platform.KillSwitch.IsActive) await _platform.KillSwitch.DisableAsync();
+                return;
             }
         }
 
@@ -375,14 +387,30 @@ public sealed class TunnelSession : ObservableObject
     // ===================== выбор сервера =====================
 
     /// <summary>
+    /// Запуск этого бэкенда всё ещё в силе: его не сняли (отключение, повторный запуск)
+    /// и ядро не упало (обработчик падения ставит «Ошибка», не снимая туннель).
+    /// </summary>
+    private bool StillStarting(ITunnelBackend backend) =>
+        ReferenceEquals(_backend, backend) && State == TunnelState.Connecting;
+
+    // Сколько ждать Clash API при запуске. Ядро поднимает его только после того,
+    // как скачает наборы правил (geosite, geoip), а качает их через сам VPN-сервер:
+    // при первом запуске и раз в неделю, когда наборы обновляются, это бывает
+    // дольше 3 секунд, которых раньше хватало. Сначала часто, потом раз в секунду -
+    // всего около 30 секунд
+    private const int QuickSelectAttempts = 10;
+    private const int SlowSelectAttempts = 27;
+
+    /// <summary>
     /// cache_file запоминает выбор селектора между запусками, и ядро берёт его
     /// вместо default из конфига. Поэтому сервер выбирается явно, когда Clash API
     /// уже поднят, и в журнал пишется то, что реально выбрано.
     /// </summary>
     private async Task ApplySelectionAsync()
     {
+        var api = _api;
         var active = Active;
-        if (_api is null || active is null) return;
+        if (api is null || active is null) return;
 
         var tag = Settings.AutoSelectFastest && _host.Profiles.Count > 1
             ? ConfigBuilder.AutoTag
@@ -390,16 +418,24 @@ public sealed class TunnelSession : ObservableObject
 
         if (tag is null) return;
 
-        for (var attempt = 0; attempt < 10; attempt++)
+        for (var attempt = 1; attempt <= QuickSelectAttempts + SlowSelectAttempts; attempt++)
         {
-            if (await _api.SelectAsync(tag))
+            if (await api.SelectAsync(tag))
             {
-                var now = await _api.GetSelectedAsync();
+                var now = await api.GetSelectedAsync();
                 Log($"[cvpn] selector: {now ?? tag}");
                 return;
             }
 
-            await Delay(TimeSpan.FromMilliseconds(300));
+            // Пока ждали, туннель сняли или ядро упало - выбирать уже нечего
+            if (!ReferenceEquals(api, _api) || State != TunnelState.Connecting) return;
+
+            if (attempt == QuickSelectAttempts)
+                Log("[cvpn] the core is still starting (downloading rule sets?), waiting for the Clash API");
+
+            await Delay(TimeSpan.FromMilliseconds(attempt < QuickSelectAttempts ? 300 : 1000));
+
+            if (!ReferenceEquals(api, _api) || State != TunnelState.Connecting) return;
         }
 
         Log($"[cvpn] could not select {active.Name} through the Clash API: the core may use a saved choice");

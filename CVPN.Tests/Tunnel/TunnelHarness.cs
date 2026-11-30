@@ -266,6 +266,9 @@ public sealed class FakeBackend : ITunnelBackend
 
     /// <summary>Ядро упало само. Как в жизни - из фонового потока.</summary>
     public Task CrashAsync(int code = 1) => Task.Run(() => Exited?.Invoke(new CoreExit(code, Graceful: false)));
+
+    /// <summary>Падение, уже перенесённое в поток UI, - обрабатывается ровно в этот момент.</summary>
+    public void CrashNow(int code = 1) => Exited?.Invoke(new CoreExit(code, Graceful: false));
 }
 
 public sealed class FakeClashApi : IClashApi
@@ -290,8 +293,24 @@ public sealed class FakeClashApi : IClashApi
     public Task<int> MeasureDelayAsync(string outboundTag = ConfigBuilder.ProxyTag, CancellationToken ct = default) =>
         Task.FromResult(DelayFor(outboundTag));
 
+    /// <summary>
+    /// Сколько первых запросов выбора сервера API отклоняет: ядро ещё запускается
+    /// (качает наборы правил), и Clash API не отвечает.
+    /// </summary>
+    public int NotReadyFor { get; set; }
+
+    /// <summary>Сколько раз просили выбрать сервер, включая отклонённые.</summary>
+    public int SelectAttempts { get; private set; }
+
+    /// <summary>Вызывается при каждом запросе выбора - например, чтобы отключиться посреди ожидания.</summary>
+    public Action<int>? OnSelect { get; set; }
+
     public Task<bool> SelectAsync(string outboundTag, CancellationToken ct = default)
     {
+        SelectAttempts++;
+        OnSelect?.Invoke(SelectAttempts);
+        if (SelectAttempts <= NotReadyFor) return Task.FromResult(false);
+
         Selected.Add(outboundTag);
         return Task.FromResult(true);
     }
